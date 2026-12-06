@@ -1,8 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { Channels } from '@/components/sharing/Channels'
+import { Chains } from '@/components/sharing/Chains'
+import { LoopPanel } from '@/components/sharing/LoopPanel'
 import { NetworkHero } from '@/components/sharing/NetworkHero'
 import { fmt } from '@/lib/format'
-import type { NetworkSummary } from '@/lib/sharer-network'
+import type { Chain, NetworkSummary } from '@/lib/sharer-network'
 
 // The Sharing page's opening section, as markup.
 
@@ -18,5 +21,40 @@ describe('NetworkHero', () => {
     expect(m).toContain(`${fmt(120)} points issued`)
     expect(m.match(/<rect /g)).toHaveLength(8)
     expect(renderToStaticMarkup(<NetworkHero s={{ ...summary, joinedThisWeek: 0 }} />)).not.toContain('this week')
+  })
+})
+
+describe('LoopPanel', () => {
+  it('words the viral coefficient from opens', () => {
+    const m = renderToStaticMarkup(<LoopPanel shares={50} sOpens={20} sClaims={5} opens={100} />)
+    expect(m).toContain("20% of opens come from a friend&#x27;s share")
+    expect(m).toContain('How a share works')
+    expect(m).toContain('<details')
+    expect(m).toContain('Friend opens and claims')
+    const z = renderToStaticMarkup(<LoopPanel shares={0} sOpens={0} sClaims={0} opens={0} />)
+    expect(z).toContain('0% of opens')
+    expect(z).not.toContain('NaN')
+  })
+})
+
+describe('Chains', () => {
+  const chain = (named: boolean): Chain => ({ sharer: { phoneMasked: '+234 ••• 4521', named }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 })
+  it('labels anonymous sharers and shows the empty state', () => {
+    const m = renderToStaticMarkup(<Chains chains={[chain(false), chain(true)]} />)
+    expect(m).toContain('Phoenix user +234 ••• 4521')
+    expect(m).toContain('Eid Data')
+    expect(m).toContain('$1.50')
+    expect(m.match(/Phoenix user/g)).toHaveLength(1)
+    expect(renderToStaticMarkup(<Chains chains={[]} />)).toContain('No chains yet. They appear when a friend claims through a share.')
+  })
+})
+
+describe('Channels', () => {
+  it('computes conversion per row', () => {
+    const m = renderToStaticMarkup(<Channels rows={[{ via: 'WhatsApp', shares: 4, claims: 1 }, { via: 'SMS', shares: 0, claims: 0 }]} />)
+    expect(m).toContain('WhatsApp')
+    expect(m).toContain('25.0%')
+    expect(m).not.toContain('NaN')
+    expect(renderToStaticMarkup(<Channels rows={[]} />)).toContain('No shares yet.')
   })
 })

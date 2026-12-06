@@ -51,4 +51,26 @@ export const SHARING = {
     delta: (n: number) => `+${fmt(n)} this week`,
     points: (n: number) => `${fmt(n)} points issued`,
   },
+  // The loop: share, friend opens, friend claims.
+  loop: {
+    title: 'The loop',
+    how: 'How a share works',
+    rows: { shares: 'Shares', opens: 'Friend opens', claims: 'Friend claims' },
+    viral: (x: string) => `${x} of opens come from a friend's share`,
+  },
+  chains: {
+    title: 'Chains',
+    sub: 'Who brought friends, and what those friends did.',
+    anon: (mask: string) => `Phoenix user ${mask}`,
+    friends: 'friends',
+    claims: 'claims',
+    empty: 'No chains yet. They appear when a friend claims through a share.',
+  },
+  channels: {
+    title: 'Channels that convert',
+    sub: 'Share to claim, by platform.',
+    shares: 'shares',
+    claims: 'claims',
+    empty: 'No shares yet.',
+  },
 } as const
