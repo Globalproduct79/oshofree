@@ -88,14 +88,16 @@ describe('Sharing page', () => {
     expect(t).toContain('Your audience')
     expect(t).toContain('Chains')
     expect(t).toContain('Channels that convert')
-    // The chain row: Tunde's number, masked, with the campaign and what the friends did.
-    expect(t).toContain('···4567 Buy 2 get 1')
+    // The chain row: Tunde's FULL number (the brand's audience is never masked to it, 6 Dec) with the campaign.
+    expect(t).toContain('+2348031234567 Buy 2 get 1')
     expect(t).toContain('Buy 2 get 1 Kola Bright · Nigeria 5 4 2 0.40 $60')
     expect(t).toContain('August multipack Kola Bright · Kenya 1 2 1 0.20 $40')
-    expect(markup).not.toMatch(/8031234567/)
+    // The full number IS the product: it must appear in the audience table and be searchable.
+    expect(markup).toMatch(/8031234567/)
+    expect(markup).toContain('Search by phone number')
     for (const c of [live, ended]) expect(markup).toContain(`data-href="/app/campaigns/${c.id}"`)
-    // Section order: head, hero, audience (full width), then loop, chains | channels, by campaign.
-    const at = ['Your network', 'Your audience', 'The loop', 'Chains', 'Channels that convert', 'By campaign'].map((h) => t.indexOf(h))
+    // Section order, campaign first (6 Dec): head, hero, by campaign, audience (full width), then loop, chains | channels.
+    const at = ['Your network', 'By campaign', 'Your audience', 'The loop', 'Chains', 'Channels that convert'].map((h) => t.indexOf(h))
     expect(at.every((n) => n >= 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
@@ -116,7 +118,8 @@ describe('Sharing page', () => {
     await seed(ws.id)
     const { markup } = await page({ segment: 'nope', people: '-5' })
     expect(markup).toMatch(/href="\?"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?"/)
-    expect((markup.match(/aria-pressed="true"/g) ?? []).length).toBe(1)
+    // Two pressed pills: the All segment AND the All-campaigns scope; both are the fallbacks.
+    expect((markup.match(/aria-pressed="true"/g) ?? []).length).toBe(2)
   })
 
   it('a valid segment selects its pill', async () => {

@@ -1,3 +1,4 @@
+import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { Box, DataTable, LinkButton } from '@/components/og'
 import { SHARING } from '@/lib/copy-sharing'
@@ -10,11 +11,20 @@ const STATUSES = ['pending', 'paid', 'held', 'blocked'] as const
 // The status pill colours: held and blocked borrow the amber and red pills.
 const PILL = { pending: 'st-pending', paid: 'st-paid', held: 'st-paused', blocked: 'st-rejected' } as const
 
-const href = (segment: AudienceSegment, people?: number) => {
-  const q = new URLSearchParams()
-  if (segment !== 'all') q.set('segment', segment)
-  if (people) q.set('people', String(people))
-  const s = q.toString()
+// A campaign the filter pills can scope to.
+export type AudienceCampaign = { id: string; name: string }
+
+type Query = { segment: AudienceSegment; q: string; campaignId: string; people?: number }
+
+// One link target carrying every active filter; paging resets whenever a filter changes (`people` only
+// survives through Show more, which passes it explicitly).
+const href = ({ segment, q, campaignId, people }: Query) => {
+  const p = new URLSearchParams()
+  if (segment !== 'all') p.set('segment', segment)
+  if (q) p.set('q', q)
+  if (campaignId) p.set('c', campaignId)
+  if (people) p.set('people', String(people))
+  const s = p.toString()
   return s ? `?${s}` : '?'
 }
 
@@ -33,35 +43,61 @@ function Rewards({ r }: { r: AudienceRow['rewards'] }) {
   )
 }
 
-// The named people the offers built: a segment per tab, one row per person.
+// The named people the offers built: a campaign scope, a segment per tab, a number search, one row per
+// person — with the full number shown, because this audience is what the brand paid for.
 export function AudienceTable({
   rows,
   counts,
   segment,
   shown,
+  q,
+  campaignId,
+  campaigns,
 }: {
   rows: AudienceRow[]
   counts: Record<AudienceSegment, number>
   segment: AudienceSegment
   shown: number
+  q: string
+  campaignId: string
+  campaigns: AudienceCampaign[]
 }) {
+  const at = { segment, q, campaignId }
   return (
     // Action seam: push lands here (design doc 6 Dec 2026); no dead controls until it does.
     <Box title={A.title} actions={null}>
+      {campaigns.length > 1 && (
+        <div className="pills">
+          <Link href={href({ ...at, campaignId: '' })} className="pill" aria-pressed={campaignId === ''}>
+            {A.allCampaigns}
+          </Link>
+          {campaigns.map((c) => (
+            <Link key={c.id} href={href({ ...at, campaignId: c.id })} className="pill" aria-pressed={c.id === campaignId}>
+              {c.name}
+            </Link>
+          ))}
+        </div>
+      )}
       <div className="pills">
         {SEGMENTS.map((k) => (
-          <Link key={k} href={href(k)} className="pill" aria-pressed={k === segment}>
+          <Link key={k} href={href({ ...at, segment: k })} className="pill" aria-pressed={k === segment}>
             {A.tabs[k]}
             <i>{fmt(counts[k])}</i>
           </Link>
         ))}
       </div>
+      <form method="get" className="find" role="search">
+        {segment !== 'all' && <input type="hidden" name="segment" value={segment} />}
+        {campaignId && <input type="hidden" name="c" value={campaignId} />}
+        <Search size={16} aria-hidden="true" />
+        <input type="search" name="q" defaultValue={q} placeholder={A.search} aria-label={A.search} />
+      </form>
       <DataTable
         head={A.head}
-        emptyText={A.empty}
+        emptyText={q ? A.noMatch : A.empty}
         align={[undefined, 'right', 'right', 'right', 'right', undefined, 'right']}
         rows={rows.map((r) => [
-          r.phoneMasked,
+          r.phone,
           fmt(r.campaigns),
           fmt(r.shares),
           fmt(r.friendsBrought),
@@ -71,7 +107,7 @@ export function AudienceTable({
         ])}
       />
       {rows.length < counts[segment] && (
-        <LinkButton href={href(segment, shown + 30)} variant="ghost" size="s">
+        <LinkButton href={href({ ...at, people: shown + 30 })} variant="ghost" size="s">
           {A.more}
         </LinkButton>
       )}

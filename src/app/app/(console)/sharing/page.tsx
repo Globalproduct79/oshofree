@@ -16,23 +16,30 @@ import { audienceRows, audienceSegment, channelConversion, networkSummary, peopl
 
 const S = SHARING
 
-// Sharing: the network the offers built. The hero is the audience as one number; the named audience (a segment per tab,
-// ?segment= and ?people=) takes the full width under it; below, the loop and the chains sit beside the channels that
-// convert and the by-campaign table. Until a campaign has been live on Phoenix that table holds one line saying so, with New campaign
-// for those who can make one.
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? ''
+
+// Sharing, campaign first (the brand's own order, 6 Dec): the hero is the audience as one number; the
+// by-campaign table sits directly under it, so which campaign built what comes before the mechanics; the
+// named audience (campaign scope, a segment per tab, a ?q= number search) takes the full width next; the
+// loop, chains and channels close the page. Until a campaign has been live on Phoenix the by-campaign
+// table holds one line saying so, with New campaign for those who can make one.
 export default async function SharingPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ segment?: string | string[]; people?: string | string[] }>
+  searchParams?: Promise<{ segment?: string | string[]; people?: string | string[]; q?: string | string[]; c?: string | string[] }>
 }) {
   const search = (await searchParams) ?? {}
   const { workspace: ws, role } = await requireMember('view')
-  const segment = audienceSegment(Array.isArray(search.segment) ? search.segment[0] : search.segment)
+  const segment = audienceSegment(one(search.segment))
   const shown = peopleWanted(search.people)
-  const [s, network, audience, chains, channels, wentLive] = await Promise.all([
-    workspaceSharing(ws.id),
+  const q = one(search.q).trim().slice(0, 40)
+  const campaignId = one(search.c)
+  const s = await workspaceSharing(ws.id)
+  // Only campaigns this workspace really has can scope the audience; a pasted ?c= from elsewhere falls back to all.
+  const scope = s.byCampaign.some((c) => c.id === campaignId) ? campaignId : ''
+  const [network, audience, chains, channels, wentLive] = await Promise.all([
     networkSummary(ws.id),
-    audienceRows(ws.id, { segment, limit: shown }),
+    audienceRows(ws.id, { segment, limit: shown, q, campaignId: scope }),
     topChains(ws.id),
     channelConversion(ws.id),
     db.campaign.count({ where: { workspaceId: ws.id, status: { in: ['live', 'paused', 'ended'] } } }),
@@ -60,8 +67,35 @@ export default async function SharingPage({
         actions={null}
       />
       <NetworkHero s={network} />
+      <Box title={S.byCampaign.title}>
+        <DataTable
+          head={S.byCampaign.head}
+          rows={wentLive > 0 ? rows : []}
+          emptyText={
+            <>
+              {S.byCampaign.empty}
+              {can(role, 'campaigns') && (
+                <>
+                  {' '}
+                  <Link href="/app/campaigns/new">{S.byCampaign.newCampaign}</Link>
+                </>
+              )}
+            </>
+          }
+          align={[undefined, 'right', 'right', 'right', 'right', 'right']}
+          rowHref={(i) => `/app/campaigns/${s.byCampaign[i].id}`}
+        />
+      </Box>
       <div className="aud">
-        <AudienceTable rows={audience.rows} counts={audience.counts} segment={segment} shown={shown} />
+        <AudienceTable
+          rows={audience.rows}
+          counts={audience.counts}
+          segment={segment}
+          shown={shown}
+          q={q}
+          campaignId={scope}
+          campaigns={s.byCampaign.map(({ id, name }) => ({ id, name }))}
+        />
       </div>
       <div className="two">
         <div>
@@ -70,25 +104,6 @@ export default async function SharingPage({
         </div>
         <div>
           <Channels rows={channels} />
-          <Box title={S.byCampaign.title}>
-            <DataTable
-              head={S.byCampaign.head}
-              rows={wentLive > 0 ? rows : []}
-              emptyText={
-                <>
-                  {S.byCampaign.empty}
-                  {can(role, 'campaigns') && (
-                    <>
-                      {' '}
-                      <Link href="/app/campaigns/new">{S.byCampaign.newCampaign}</Link>
-                    </>
-                  )}
-                </>
-              }
-              align={[undefined, 'right', 'right', 'right', 'right', 'right']}
-              rowHref={(i) => `/app/campaigns/${s.byCampaign[i].id}`}
-            />
-          </Box>
         </div>
       </div>
     </>

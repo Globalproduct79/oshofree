@@ -19,6 +19,9 @@ export type NetworkSummary = {
 export type AudienceSegment = 'all' | 'sharers' | 'converters' | 'repeat'
 export type AudienceRow = {
   consumerId: string
+  // The full number: the brand pays for named, verified reach, so its own audience is never masked to it
+  // (ruled 6 Dec 2026 — the mask stays only where no number exists, an anonymous Phoenix session).
+  phone: string
   phoneMasked: string
   campaigns: number
   shares: number
@@ -28,7 +31,7 @@ export type AudienceRow = {
   lastActiveAt: Date | null
 }
 export type Chain = {
-  sharer: { phoneMasked: string; named: boolean }
+  sharer: { phone: string | null; phoneMasked: string; named: boolean }
   campaignName: string
   friendsBrought: number
   claimsCaused: number
@@ -133,7 +136,9 @@ export async function networkSummary(workspaceId: string, now = new Date()): Pro
 
 export async function audienceRows(
   workspaceId: string,
-  opts: { segment: AudienceSegment; limit: number },
+  // `q` narrows to numbers containing its digits (ignored under 2 digits); `campaignId` scopes rows AND
+  // the segment counts to one campaign, so the tab chips always agree with the table they sit over.
+  opts: { segment: AudienceSegment; limit: number; q?: string; campaignId?: string },
 ): Promise<{ rows: AudienceRow[]; counts: Record<AudienceSegment, number> }> {
   const [{ rows: all, country }, payouts] = await Promise.all([
     links(workspaceId),
@@ -146,8 +151,9 @@ export async function audienceRows(
   const people = new Map<string, AudienceRow & { days: Set<string>; campaignIds: Set<string> }>()
   for (const l of all) {
     if (!l.consumer) continue
+    if (opts.campaignId && l.campaignId !== opts.campaignId) continue
     const p = people.get(l.consumer.id) ?? {
-      consumerId: l.consumer.id, phoneMasked: tail(l.consumer.phone), campaigns: 0, shares: 0, friendsBrought: 0, claimsCaused: 0,
+      consumerId: l.consumer.id, phone: l.consumer.phone, phoneMasked: tail(l.consumer.phone), campaigns: 0, shares: 0, friendsBrought: 0, claimsCaused: 0,
       rewards: { pending: 0, paid: 0, held: 0, blocked: 0 }, lastActiveAt: null, days: new Set<string>(), campaignIds: new Set<string>(),
     }
     p.campaignIds.add(l.campaignId)
@@ -164,7 +170,10 @@ export async function audienceRows(
     const p = people.get(r.sharerConsumerId!)
     if (p && (REWARD_STATUSES as readonly string[]).includes(r.status)) p.rewards[r.status as (typeof REWARD_STATUSES)[number]] += r._count._all
   }
-  const rows = [...people.values()].map(({ days, campaignIds, ...r }) => ({ ...r, campaigns: campaignIds.size, repeat: days.size >= 2 }))
+  const digits = (opts.q ?? '').replace(/\D/g, '')
+  const rows = [...people.values()]
+    .map(({ days, campaignIds, ...r }) => ({ ...r, campaigns: campaignIds.size, repeat: days.size >= 2 }))
+    .filter((r) => digits.length < 2 || r.phone.replace(/\D/g, '').includes(digits))
   const inSegment: Record<AudienceSegment, (r: (typeof rows)[number]) => boolean> = {
     all: () => true,
     sharers: (r) => r.shares > 0,
@@ -184,7 +193,7 @@ export async function audienceRows(
     )
     .slice(0, Math.max(0, opts.limit))
     .map((r): AudienceRow => ({
-      consumerId: r.consumerId, phoneMasked: r.phoneMasked, campaigns: r.campaigns, shares: r.shares,
+      consumerId: r.consumerId, phone: r.phone, phoneMasked: r.phoneMasked, campaigns: r.campaigns, shares: r.shares,
       friendsBrought: r.friendsBrought, claimsCaused: r.claimsCaused, rewards: r.rewards, lastActiveAt: r.lastActiveAt,
     }))
   return { rows: shown, counts }
@@ -207,7 +216,7 @@ export async function topChains(workspaceId: string, limit = 5): Promise<Chain[]
     const who = l.consumer ? l.consumer.phone : (l.sessionId ?? l.id)
     const key = `${l.campaignId}|${l.consumer ? `c:${l.consumer.id}` : `s:${who}`}`
     const c = chains.get(key) ?? {
-      sharer: { phoneMasked: tail(who), named: l.consumer !== null }, campaignName: l.campaignName,
+      sharer: { phone: l.consumer?.phone ?? null, phoneMasked: tail(who), named: l.consumer !== null }, campaignName: l.campaignName,
       friendsBrought: 0, claimsCaused: 0, rewardCents: 0,
     }
     c.friendsBrought += l.opens

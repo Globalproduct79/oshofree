@@ -39,10 +39,11 @@ describe('LoopPanel', () => {
 })
 
 describe('Chains', () => {
-  const chain = (named: boolean): Chain => ({ sharer: { phoneMasked: '+234 ••• 4521', named }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 })
+  const chain = (named: boolean): Chain => ({ sharer: { phone: named ? '+2348101114521' : null, phoneMasked: '···4521', named }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 })
   it('labels anonymous sharers and shows the empty state', () => {
     const m = renderToStaticMarkup(<Chains chains={[chain(false), chain(true)]} />)
-    expect(m).toContain('Phoenix user +234 ••• 4521')
+    expect(m).toContain('Phoenix user ···4521')
+    expect(m).toContain('+2348101114521')
     expect(m).toContain('Eid Data')
     expect(m).toContain('$1.50')
     expect(m.match(/Phoenix user/g)).toHaveLength(1)
@@ -61,36 +62,36 @@ describe('Channels', () => {
 })
 
 describe('AudienceTable', () => {
-  const row = (rewards: AudienceRow['rewards']): AudienceRow => ({ consumerId: 'c1', phoneMasked: '+234 80• ••• 4521', campaigns: 2, shares: 5, friendsBrought: 3, claimsCaused: 1, rewards, lastActiveAt: new Date('2026-12-01T10:00:00Z') })
+  const row = (rewards: AudienceRow['rewards']): AudienceRow => ({ consumerId: 'c1', phone: '+2348021234521', phoneMasked: '···4521', campaigns: 2, shares: 5, friendsBrought: 3, claimsCaused: 1, rewards, lastActiveAt: new Date('2026-12-01T10:00:00Z') })
   const none = { pending: 0, paid: 0, held: 0, blocked: 0 }
   const counts = { all: 40, sharers: 20, converters: 10, repeat: 5 }
 
   it('pills carry counts and the active segment', () => {
-    const m = renderToStaticMarkup(<AudienceTable rows={[row(none)]} counts={counts} segment="converters" shown={30} />)
+    const m = renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="converters" shown={30} />)
     expect(m).toContain('Your audience')
     for (const t of ['All', 'Sharers', 'Converters', 'Repeat sharers']) expect(m).toContain(t)
     expect(m).toMatch(/href="\?segment=converters"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?segment=converters"/)
     expect(m).toMatch(/aria-pressed="false"/)
     expect(m).toContain('<i>40</i>')
     expect(m).toContain('<i>5</i>')
-    expect(m).toContain('+234 80• ••• 4521')
+    expect(m).toContain('+2348021234521')
     expect(m).toContain('1 Dec')
-    expect(renderToStaticMarkup(<AudienceTable rows={[]} counts={counts} segment="all" shown={30} />)).toContain('No named people yet. The audience grows as consumers claim and share.')
+    expect(renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[]} counts={counts} segment="all" shown={30} />)).toContain('No named people yet. The audience grows as consumers claim and share.')
   })
 
   it('rewards cell shows counts by status and an em dash when empty', () => {
-    const m = renderToStaticMarkup(<AudienceTable rows={[row({ pending: 1, paid: 4, held: 0, blocked: 2 })]} counts={counts} segment="all" shown={30} />)
+    const m = renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[row({ pending: 1, paid: 4, held: 0, blocked: 2 })]} counts={counts} segment="all" shown={30} />)
     expect(m).toContain('4 paid')
     expect(m).toContain('2 blocked')
     expect(m).not.toContain('1 pending')
     expect(m.indexOf('4 paid')).toBeLessThan(m.indexOf('2 blocked'))
-    expect(renderToStaticMarkup(<AudienceTable rows={[row(none)]} counts={counts} segment="all" shown={30} />)).toMatch(/<td[^>]*>—<\/td>/)
+    expect(renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="all" shown={30} />)).toMatch(/<td[^>]*>—<\/td>/)
   })
 
   it('Show more keeps the segment and disappears at the end', () => {
-    const m = renderToStaticMarkup(<AudienceTable rows={[row(none)]} counts={counts} segment="sharers" shown={30} />)
+    const m = renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="sharers" shown={30} />)
     expect(m).toContain('Show more')
     expect(m).toContain('href="?segment=sharers&amp;people=60"')
-    expect(renderToStaticMarkup(<AudienceTable rows={[row(none)]} counts={{ ...counts, sharers: 1 }} segment="sharers" shown={30} />)).not.toContain('Show more')
+    expect(renderToStaticMarkup(<AudienceTable q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={{ ...counts, sharers: 1 }} segment="sharers" shown={30} />)).not.toContain('Show more')
   })
 })

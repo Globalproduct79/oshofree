@@ -32,7 +32,7 @@ a{color:var(--blu);text-decoration:none}
 .banner b{color:var(--phx)}.banner a,.banner button{font-weight:700}
 /* ---- main ---- */
 .main{min-width:0}
-.wrap{padding:22px 32px 60px;max-width:1240px}
+.wrap{padding:22px 32px 60px;max-width:1240px;margin:0 auto}
 .crumb{font-size:13px;color:var(--ink3);margin-bottom:10px}.crumb span{color:var(--ink2)}
 .head{display:flex;align-items:flex-start;gap:16px;margin-bottom:22px}
 .head h1,.hero h2,.box h3,.sect h3,.wh h2,.modal .in h3{font-weight:700}
@@ -350,3 +350,7 @@ select.sel{height:34px;padding:0 32px 0 10px;border:1px solid var(--line);border
 
 .aud .box{overflow-x:auto}
 .aud .box table{width:100%}
+.aud .find{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:9px 14px;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--ink3);max-width:360px}
+.aud .find input{flex:1;min-width:0;border:0;background:transparent;outline:0;font-size:14px;color:var(--ink)}
+.aud .find input::placeholder{color:var(--ink3)}
+.aud .find:focus-within{border-color:var(--phx)}

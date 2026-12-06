@@ -105,6 +105,23 @@ describe('audienceRows', () => {
     expect(rows.map((r) => r.phoneMasked)).toEqual(['···1001', '···1003', '···1002'])
   })
 
+  it('carries the full number, narrows by a digit search, and scopes to one campaign', async () => {
+    const { t } = await seedAudience()
+    const all = await audienceRows(t.ws.id, { segment: 'all', limit: 30 })
+    // The full number is the row's identity (the brand's audience is never masked to it, 6 Dec).
+    for (const r of all.rows) expect(r.phone).toMatch(/^\+234\d+$/)
+    // A digit search narrows the rows AND the counts to the matching numbers; dots and spaces are ignored.
+    const found = await audienceRows(t.ws.id, { segment: 'all', limit: 30, q: ' 10-01' })
+    expect(found.rows.map((r) => r.phoneMasked)).toEqual(['···1001'])
+    expect(found.counts.all).toBe(1)
+    // A one-digit search is too short to mean anything and filters nothing.
+    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, q: '1' })).counts.all).toBe(3)
+    // A campaign the workspace does not have scopes to nobody; the real campaign scopes to its own people.
+    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignId: 'nope' })).counts.all).toBe(0)
+    const a = await db.campaign.findFirstOrThrow({ where: { workspaceId: t.ws.id, name: 'A' } })
+    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignId: a.id })).counts.all).toBe(3)
+  })
+
   it('limits the rows but not the counts', async () => {
     const { t } = await seedAudience()
     const r = await audienceRows(t.ws.id, { segment: 'all', limit: 2 })
