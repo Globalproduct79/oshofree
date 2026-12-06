@@ -435,7 +435,8 @@ describe('POST /o/[code]/details and /verify', () => {
       expect(await db.consumer.count()).toBe(0)
       expect(await db.shareLink.count()).toBe(2)
       expect(await events('DetailsLeft')).toHaveLength(0)
-      expect(info.mock.calls.join('\n')).toMatch(/\+2348031234567.*\d{6}/)
+      // The log line carries the code but only the number's last 4 digits (redacted, security review 6 Dec).
+      expect(info.mock.calls.join('\n')).toMatch(/···4567.*\d{6}/)
     } finally {
       info.mockRestore()
     }
