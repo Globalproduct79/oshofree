@@ -37,7 +37,7 @@ async function setup(o: { pointsPerShare?: number } = {}) {
   return ws
 }
 
-async function page(search: { sharers?: string } = {}) {
+async function page(search: { segment?: string; people?: string } = {}) {
   const markup = renderToStaticMarkup(await SharingPage({ searchParams: Promise.resolve(search) }))
   return { markup, text: text(markup) }
 }
@@ -54,8 +54,11 @@ async function seed(wsId: string) {
   for (const via of ['whatsapp', 'whatsapp', 'whatsapp', 'facebook', 'x'] as const) sent.push(await link(live, 1, via, root.id))
   const rootE = await link(ended, 0)
   const sentE = await link(ended, 1, 'sms', rootE.id)
+  await db.linkEvent.create({ data: { linkId: sent[0].id, type: 'Claim', visitorId: 'v-claim', ipHash: 'i', userAgent: 'u', at: at('2026-11-10T11:00:00Z') } })
   const opens = (linkId: string, n: number) =>
     db.linkEvent.createMany({ data: Array.from({ length: n }, () => ({ linkId, type: 'Open' as const, visitorId: `v${next()}`, ipHash: 'i', userAgent: 'u', at: at('2026-11-10T10:00:00Z') })) })
+  const tunde = await db.consumer.create({ data: { phone: '+2348031234567', country: 'NG' } })
+  await db.shareLink.update({ where: { id: sent[0].id }, data: { consumerId: tunde.id } })
   await opens(sent[0].id, 4)
   await opens(sentE.id, 2)
   const channelEvents = (c: { id: string }, type: 'Open', n: number) =>
@@ -76,130 +79,49 @@ async function seed(wsId: string) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('Sharing page', () => {
-  it('shows the head and four KPIs totalled over every campaign, ended included', async () => {
-    const ws = await setup()
-    await seed(ws.id)
-    const t = (await page()).text
-    expect(t).toContain('Kola Bright › Growth › Sharing')
-    expect(t).toContain('Phoenix users share your offers with a unique token. When a friend opens and claims, the sharer earns airtime and points, paid from your budget.')
-    expect(t).toContain('Shares 6 across 2 campaigns')
-    // 4 + 2 friend opens over 20 opens.
-    expect(t).toContain('Friends opened 6 viral coefficient 0.30')
-    expect(t).toContain('Friends claimed 3 50.0% of friend opens')
-    expect(t).toContain('Rewards paid $100 airtime via aggregator')
-  })
-
-  it('has zero KPIs and a table that says why it is empty for a workspace with no campaigns', async () => {
-    const ws = await setup()
-    const { markup, text: t } = await page()
-    expect(t).toContain('Shares 0 across 0 campaigns')
-    expect(t).toContain('viral coefficient 0.00')
-    expect(t).toContain('0% of friend opens')
-    expect(markup).not.toContain('class="row"')
-    expect(markup).not.toContain('class="hbar"')
-    expect(t).toContain('Campaign Shares Friend opens Friend claims Viral Rewards No shares yet. Shares start once a campaign is live on Phoenix. New campaign')
-    expect(ws.id).toBeTruthy()
-  })
-
-  it('lists every campaign with its brand and market, linking to its page', async () => {
+  it('renders hero, segments, chains and the by-campaign table for a seeded workspace', async () => {
     const ws = await setup()
     const { live, ended } = await seed(ws.id)
     const { markup, text: t } = await page()
-    expect(t).toContain('Campaign Shares Friend opens Friend claims Viral Rewards')
+    expect(t).toContain('Kola Bright › Growth › Sharing')
+    expect(t).toContain('Your network')
+    expect(t).toContain('Your audience')
+    expect(t).toContain('Chains')
+    expect(t).toContain('Channels that convert')
+    // The chain row: Tunde's number, masked, with the campaign and what the friends did.
+    expect(t).toContain('···4567 Buy 2 get 1')
     expect(t).toContain('Buy 2 get 1 Kola Bright · Nigeria 5 4 2 0.40 $60')
     expect(t).toContain('August multipack Kola Bright · Kenya 1 2 1 0.20 $40')
     for (const c of [live, ended]) expect(markup).toContain(`data-href="/app/campaigns/${c.id}"`)
+    // Section order: head, hero, loop, chains, channels | audience, by campaign.
+    const at = ['Your network', 'The loop', 'Chains', 'Channels that convert', 'Your audience', 'By campaign'].map((h) => t.indexOf(h))
+    expect(at.every((n) => n >= 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
   })
 
-  it('sorts where people share by shares, with a percentage', async () => {
+  it('an empty workspace renders every empty state without NaN', async () => {
+    await setup()
+    const { markup, text: t } = await page()
+    expect(markup).not.toContain('NaN')
+    expect(t).toContain('Your network')
+    expect(t).toContain('No chains yet.')
+    expect(t).toContain('No named people yet.')
+    expect(t).toContain('No shares yet.')
+    expect(t).toContain('Campaign Shares Friend opens Friend claims Viral Rewards No shares yet. Shares start once a campaign is live on Phoenix. New campaign')
+  })
+
+  it('garbage searchParams fall back', async () => {
     const ws = await setup()
     await seed(ws.id)
-    const { markup } = await page()
-    const rows = [...markup.matchAll(/class="lab">([^<]+)<\/span>.*?class="v">([^<]+)</g)].map((m) => [m[1], m[2]])
-    expect(rows).toEqual([['WhatsApp', '50.0%'], ['Facebook', '16.7%'], ['X', '16.7%'], ['SMS', '16.7%']])
+    const { markup } = await page({ segment: 'nope', people: '-5' })
+    expect(markup).toMatch(/href="\?"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?"/)
+    expect((markup.match(/aria-pressed="true"/g) ?? []).length).toBe(1)
   })
 
-  it('sums the points ledger and uses the workspace points per share', async () => {
-    const ws = await setup({ pointsPerShare: 25 })
+  it('a valid segment selects its pill', async () => {
+    const ws = await setup()
     await seed(ws.id)
-    const t = (await page()).text
-    expect(t).toContain('Points issued OshoFree points 30 25 per successful share · redeemable when the loyalty layer launches')
-    expect(t).toContain('plus 25 OshoFree points toward the loyalty layer')
-  })
-
-  it('explains how a share works, with the token and event as chips', async () => {
-    const ws = await setup()
-    const { markup, text: t } = await page()
-    expect(t).toContain('How a share works Three steps. The token is what makes it measurable and makes the reward fair.')
-    expect(t).toContain('1 Share')
-    expect(t).toContain('2 Friend opens and claims')
-    expect(t).toContain('3 Sharer earns')
-    expect(t).toContain('Opens alone earn nothing.')
-    expect(t).toContain('Capped per sharer per day and at 20% of your budget.')
-    expect(markup).toContain('<span class="tok">PHX-K4Q7-7A2</span>')
-    expect(markup).toContain('<span class="tok">share_claim</span>')
-    expect(t).toContain('Where people share Tagged on the token, so you know which platform works.')
-    expect(ws.id).toBeTruthy()
-  })
-})
-
-describe('Sharers (Prompt 8)', () => {
-  // Ada shared on WhatsApp; a friend opened and claimed (₦50 queued), left a number and passed it on by SMS.
-  async function chain(wsId: string) {
-    const phoenix = await db.channel.create({ data: { key: 'phoenix', name: 'Phoenix', apiKeyHash: 'h', isLive: true } })
-    const c = await mkCampaign(wsId, 'Buy 2 get 1', 'live', { rewardLocal: 50 })
-    const root = await db.shareLink.create({ data: { code: `L${next()}`, campaignId: c.id, channelId: phoenix.id, depth: 0, sharerType: 'Root' } })
-    const ada = await db.consumer.create({ data: { phone: '+2348031234567', country: 'NG' } })
-    const bayo = await db.consumer.create({ data: { phone: '+2348051112222', country: 'NG' } })
-    const mine = await db.shareLink.create({
-      data: { code: `L${next()}`, campaignId: c.id, channelId: phoenix.id, parentId: root.id, depth: 1, sharerType: 'Channel', consumerId: ada.id, sharerSessionId: 'anon-ada1', via: 'whatsapp', createdAt: at('2026-11-13T09:00:00Z') },
-    })
-    const ev = (type: 'Open' | 'Claim' | 'DetailsLeft', iso: string) =>
-      db.linkEvent.create({ data: { linkId: mine.id, type, visitorId: 'bayo-phone', ipHash: 'i', userAgent: 'u', at: at(iso) } })
-    await ev('Open', '2026-11-13T09:10:00Z')
-    const claim = await ev('Claim', '2026-11-13T09:12:00Z')
-    await ev('DetailsLeft', '2026-11-13T09:13:00Z')
-    await db.shareLink.create({
-      data: { code: `L${next()}`, campaignId: c.id, channelId: phoenix.id, parentId: mine.id, depth: 2, sharerType: 'Consumer', consumerId: bayo.id, sharerSessionId: 'bayo-phone', via: 'sms' },
-    })
-    const payout = await db.rewardPayout.create({
-      data: { campaignId: c.id, workspaceId: wsId, shareLinkId: mine.id, sharerConsumerId: ada.id, sharerSessionId: 'anon-ada1', claimEventKey: claim.id, amountLocal: 50, amountCents: 3, status: 'pending', createdAt: at('2026-11-13T09:12:00Z') },
-    })
-    return { claim, payout }
-  }
-
-  it('lists each sharer with what their friends did, and opens to the chain, for a Viewer too', async () => {
-    const ws = await setup()
-    await db.workspaceMember.updateMany({ data: { role: 'Viewer' } })
-    const { claim, payout } = await chain(ws.id)
-    const { markup, text: t } = await page()
-    expect(t).toContain("Sharers Each sharer, newest first. Open one to follow the chain")
-    expect(markup).toContain(
-      '<summary><span class="ph">+234 80• ••• 4567</span><span class="of">Buy 2 get 1 · shared via WhatsApp</span><span class="v">1 friend opened · 1 claimed · ₦50 Pending</span></summary>',
-    )
-    expect(markup).toContain(`<li title="${claim.id} · ${payout.id}">A friend took claim code PHX-••••, ₦50 airtime Pending · 13 Nov, 10:12</li>`)
-    expect(t).toContain('+234 80• ••• 2222, a friend, got a link of their own and shared it via SMS · 13 Nov, 10:13')
-    expect(t).toContain('A friend opened the offer · 13 Nov, 10:10')
-    expect(markup).toContain(
-      '<span class="ph">+234 80• ••• 2222</span><span class="of">Buy 2 get 1 · friend of +234 80• ••• 4567 · shared via SMS</span>',
-    )
-    expect(markup).not.toMatch(/8031234567|8051112222/)
-  })
-
-  it('says there are none yet, and pages by 30', async () => {
-    const ws = await setup()
-    expect((await page()).text).toContain('Sharers Each sharer')
-    expect((await page()).text).toContain('No sharers yet. They appear once someone shares one of your offers.')
-    const phoenix = await db.channel.create({ data: { key: 'phoenix', name: 'Phoenix', apiKeyHash: 'h', isLive: true } })
-    const c = await mkCampaign(ws.id, 'Buy 2 get 1', 'live')
-    await db.shareLink.createMany({
-      data: Array.from({ length: 31 }, (_, i) => ({ code: `L${next()}`, campaignId: c.id, channelId: phoenix.id, depth: 1, sharerType: 'Channel' as const, sharerSessionId: `anon-${i}`, via: 'sms' as const })),
-    })
-    const first = await page()
-    expect(first.markup.match(/<details>/g)).toHaveLength(30)
-    expect(first.markup).toMatch(/<a class="btn g s" href="\/app\/sharing\?sharers=60"[^>]*>Show more<\/a>/)
-    const all = await page({ sharers: '60' })
-    expect(all.markup.match(/<details>/g)).toHaveLength(31)
-    expect(all.markup).not.toContain('Show more')
+    const { markup } = await page({ segment: 'sharers' })
+    expect(markup).toMatch(/href="\?segment=sharers"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?segment=sharers"/)
   })
 })

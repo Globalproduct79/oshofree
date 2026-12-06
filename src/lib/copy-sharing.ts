@@ -6,12 +6,6 @@ export const SHARING = {
   growth: 'Growth',
   title: 'Sharing',
   lead: 'Phoenix users share your offers with a unique token. When a friend opens and claims, the sharer earns airtime and points, paid from your budget.',
-  kpi: {
-    shares: { title: 'Shares', sub: (n: number) => `across ${n} ${n === 1 ? 'campaign' : 'campaigns'}` },
-    opened: { title: 'Friends opened', sub: (x: string) => `viral coefficient ${x}` },
-    claimed: { title: 'Friends claimed', sub: (pct: string) => `${pct} of friend opens` },
-    rewards: { title: 'Rewards paid', sub: 'airtime via aggregator' },
-  },
   how: {
     title: 'How a share works',
     sub: 'Three steps. The token is what makes it measurable and makes the reward fair.',
@@ -37,12 +31,6 @@ export const SHARING = {
     // Ours: before any campaign has been live, the table says so and links to New campaign.
     empty: 'No shares yet. Shares start once a campaign is live on Phoenix.',
     newCampaign: 'New campaign',
-  },
-  where: { title: 'Where people share', sub: 'Tagged on the token, so you know which platform works.' },
-  points: {
-    title: 'Points issued',
-    label: 'OshoFree points',
-    note: (perShare: number) => `${perShare} per successful share · redeemable when the loyalty layer launches`,
   },
   // The opening section: the audience as the page's first number.
   network: {
