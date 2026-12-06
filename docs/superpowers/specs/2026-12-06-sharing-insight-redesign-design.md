@@ -40,13 +40,18 @@ Decision (user, 6 Dec 2026): **insight first, designed so action can bolt on.** 
 2. **Full audience platform now** — segments plus push actions in v1. Rejected: push needs a consent-bearing channel through Phoenix that doesn't exist; would ship dead buttons.
 3. **Insight first, action-ready (chosen)** — ship the audience surface and virality insight read-only; the table's selection model, segment tabs and a reserved action slot are the bolt-on seams.
 
+## Who counts as the network (the page's identity rule)
+
+The data holds three identity grades: named Consumers (phone-verified), anonymous Phoenix-session sharers (`sharerSessionId` only), and claiming friends known only by `visitorId`. **The network is named people only** — Consumers, whether they got named by sharing or by claiming. This follows the user's own framing ("a warehouse of numbers we can push things to": only a phone-verified person is reachable) and the diagram's Named Customer lane. The hero number, the audience table and its segment count chips all use this one rule, so they always agree. Anonymous sharers still appear where their activity is the point — inside Chains, as the existing "Phoenix user ···1234" treatment — but are never counted as network.
+
 ## The page (top to bottom)
 
-1. **Network hero** — "Your network" lead: one big number (people reached by name = distinct sharers + claimed friends), growth delta ("+86 this week"), small 8-week area/bar trend, and a one-line value sentence ("Named, reachable, built by your offers"). Replaces the four flat KPI cards as the opener.
-2. **The loop** — share → friend opens → friend claims funnel (reusing the `Funnel` og component), beside the viral coefficient stated in plain words ("every 100 sharers bring 20 new people") with a small trend. The "how a share works" explainer collapses into a ghost link/disclosure here; it no longer occupies prime space.
-3. **Chains** — top referral chains from the ShareLink parent→child tree: sharer, friends brought, claims, rewards state. Expandable rows; each proves virality concretely.
-4. **The audience table** — segment tabs: All · Sharers · Converters (brought a claiming friend) · Repeat sharers. Columns: person (anonymised), campaigns touched, shares, friends brought, claims caused, rewards (status pill), last active. Sortable; paged. **Action seam:** row checkboxes + a disabled-by-flag bulk-action slot in the table header, and a per-segment count chip — so push lands here later without layout change.
+1. **Network hero** — "Your network" lead: one big number (named people, per the rule above), growth delta ("+86 this week"), small 8-week trend, points issued as a substat, and a one-line value sentence ("Named, reachable, built by your offers"). Replaces the four flat KPI cards as the opener.
+2. **The loop** — share → friend opens → friend claims funnel (reusing the `Funnel` og component), beside the **existing** viral coefficient (friend opens ÷ opens, `reports.ts` — unchanged, so this page and the campaign pages agree) worded honestly: "1 in 5 opens comes from a friend's share". The "how a share works" explainer collapses into a disclosure; it no longer occupies prime space.
+3. **Chains** — top referral chains from the ShareLink parent→child tree, ranked by claims: sharer, friends brought, claims, rewards state. One level down only (the traceability rule). Expandable rows.
+4. **The audience table** — segment tabs: All · Sharers · Converters (brought a claiming friend) · Repeat sharers — all segments of named people. Columns: person (anonymised), campaigns touched, shares, friends brought, claims caused, rewards (status pill), last active. Sortable; paged; pure server-rendered in v1. **Action seam:** a reserved slot in the table header and the segment-count chips only — **no checkboxes, no selection state, no disabled buttons in v1**; the selection model arrives with the first real action.
 5. **Channels that convert** — per channel: shares, resulting claims, conversion %; bar + number, replacing count-only bars.
+6. **By campaign** — the existing per-campaign table stays (it is Sharing's only drill-down into a campaign), restyled to match, keeping its empty-state and New-campaign affordance.
 
 ## Decided hows (user's calls and mine)
 
@@ -56,9 +61,16 @@ Decision (user, 6 Dec 2026): **insight first, designed so action can bolt on.** 
 - **Mine:** copy through `copy-sharing.ts` per the one-copy-module-per-page convention; voice follows the diagram ("A share earns nothing. Only a friend's claim creates a reward.").
 - **User:** insight-first scope; top-B2B polish bar; the audience-as-asset framing.
 
+## Builder-check resolutions (6 Dec 2026)
+
+- **Identity rule** (above): derived from the user's stated vision; the one open item for the owner to veto.
+- **Viral coefficient**: keep the existing formula and reword — my call, to avoid redefining a number brands already see on campaign pages.
+- **Action seam**: layout space only, no selection UI in v1 — my call; checkboxes that trigger nothing are dead UI.
+- **Kept sections**: by-campaign table stays (section 6), points issued folds into the hero — my call.
+- **Joined-at** = `Consumer.createdAt` (the moment they became named); **weeks** = calendar weeks in the workspace country's timezone — my call.
+
 ## Left to the builder
 
 - Exact Prisma groupings and pagination strategy for the audience table.
-- Chain-depth cap (one level down only, per the traceability rule — the diagram is explicit: "one level down only").
-- Empty states (new workspace with no shares yet) following the QueryState pattern.
+- Empty states (new workspace with no shares yet) using the og `EmptyState` component / `DataTable` `emptyText` conventions (this repo's pattern).
 - Whether the 8-week trend is per-day or per-week buckets, by what the data makes legible.
