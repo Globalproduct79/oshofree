@@ -25,6 +25,7 @@ import InvitePage from '@/app/app/(console)/people/invite/page'
 import PeoplePage from '@/app/app/(console)/people/page'
 import RewardsPage from '@/app/app/(console)/rewards/page'
 import SharingPage from '@/app/app/(console)/sharing/page'
+import PersonPage from '@/app/app/(console)/sharing/[consumerId]/page'
 import WorkspacePage from '@/app/app/(console)/workspace/page'
 import NewWorkspacePage from '@/app/app/new-workspace/page'
 import { takeToast } from '@/components/shell/toast-store'
@@ -71,7 +72,7 @@ async function world({ empty = false } = {}) {
   const from = new Date(Date.now() - 60 * DAY)
   await db.rateCard.create({ data: { channelId: phoenix.id, country: 'NG', placement: 'card', cpmCents: 120, effectiveFrom: from } })
   await db.marketFx.create({ data: { country: 'NG', fxPerUsd: 1550, effectiveFrom: from } })
-  if (empty) return { ws, owner, admin, campaignId: '', invoiceId: '' }
+  if (empty) return { ws, owner, admin, campaignId: '', invoiceId: '', consumerId: '' }
   const campaign = await db.campaign.create({
     data: {
       workspaceId: ws.id, name: 'Buy 2 get 1', brand: 'Kola Bright', country: 'NG', category: 'Food & drink',
@@ -86,7 +87,11 @@ async function world({ empty = false } = {}) {
       fxPerUsd: 1550, country: 'NG', issuedAt: new Date(Date.now() - 10 * DAY), dueAt: new Date(Date.now() + 4 * DAY),
     },
   })
-  return { ws, owner, admin, campaignId: campaign.id, invoiceId: invoice.id }
+  const consumer = await db.consumer.create({ data: { phone: '+2348031239999', country: 'NG' } })
+  await db.shareLink.create({
+    data: { code: 'PHHEAD', campaignId: campaign.id, channelId: phoenix.id, depth: 1, sharerType: 'Consumer', consumerId: consumer.id, via: 'whatsapp' },
+  })
+  return { ws, owner, admin, campaignId: campaign.id, invoiceId: invoice.id, consumerId: consumer.id }
 }
 type World = Awaited<ReturnType<typeof world>>
 
@@ -149,6 +154,7 @@ const PAGES: Record<string, PageCase> = {
   },
   '/app/campaigns/[id]/edit': { as: 'owner', render: (w) => render(EditOfferPage(params(w.campaignId))), head: { controls: ['Campaigns'] } },
   '/app/sharing': { as: 'owner', render: () => render(SharingPage({})), head: { controls: [] } },
+  '/app/sharing/[consumerId]': { as: 'owner', render: (w) => render(PersonPage({ params: Promise.resolve({ consumerId: w.consumerId }) })), head: { controls: ['Sharing'] } },
   '/app/rewards': { as: 'owner', render: () => render(RewardsPage()), head: { controls: [] } },
   '/app/billing': { as: 'owner', render: () => render(BillingPage(search)), head: { controls: [] } },
   '/app/invoices': { as: 'owner', render: () => render(InvoicesPage()), head: { controls: [] } },

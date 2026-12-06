@@ -31,7 +31,7 @@ export type AudienceRow = {
   lastActiveAt: Date | null
 }
 export type Chain = {
-  sharer: { phone: string | null; phoneMasked: string; named: boolean }
+  sharer: { consumerId: string | null; phone: string | null; phoneMasked: string; named: boolean }
   campaignName: string
   friendsBrought: number
   claimsCaused: number
@@ -216,7 +216,7 @@ export async function topChains(workspaceId: string, limit = 5): Promise<Chain[]
     const who = l.consumer ? l.consumer.phone : (l.sessionId ?? l.id)
     const key = `${l.campaignId}|${l.consumer ? `c:${l.consumer.id}` : `s:${who}`}`
     const c = chains.get(key) ?? {
-      sharer: { phone: l.consumer?.phone ?? null, phoneMasked: tail(who), named: l.consumer !== null }, campaignName: l.campaignName,
+      sharer: { consumerId: l.consumer?.id ?? null, phone: l.consumer?.phone ?? null, phoneMasked: tail(who), named: l.consumer !== null }, campaignName: l.campaignName,
       friendsBrought: 0, claimsCaused: 0, rewardCents: 0,
     }
     c.friendsBrought += l.opens

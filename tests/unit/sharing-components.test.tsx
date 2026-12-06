@@ -39,7 +39,7 @@ describe('LoopPanel', () => {
 })
 
 describe('Chains', () => {
-  const chain = (named: boolean): Chain => ({ sharer: { phone: named ? '+2348101114521' : null, phoneMasked: '···4521', named }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 })
+  const chain = (named: boolean): Chain => ({ sharer: { consumerId: named ? 'c9' : null, phone: named ? '+2348101114521' : null, phoneMasked: '···4521', named }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 })
   it('labels anonymous sharers and shows the empty state', () => {
     const m = renderToStaticMarkup(<Chains reveal chains={[chain(false), chain(true)]} />)
     expect(m).toContain('Phoenix user ···4521')
@@ -94,7 +94,7 @@ describe('AudienceTable', () => {
     expect(m).toContain('···4521')
     expect(m).not.toContain('+2348021234521')
     expect(m).not.toContain('Search by phone number')
-    const c = renderToStaticMarkup(<Chains reveal={false} chains={[{ sharer: { phone: '+2348101114521', phoneMasked: '···4521', named: true }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 }]} />)
+    const c = renderToStaticMarkup(<Chains reveal={false} chains={[{ sharer: { consumerId: 'c9', phone: '+2348101114521', phoneMasked: '···4521', named: true }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 }]} />)
     expect(c).toContain('···4521')
     expect(c).not.toContain('+2348101114521')
   })

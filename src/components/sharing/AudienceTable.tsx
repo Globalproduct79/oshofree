@@ -112,7 +112,8 @@ export function AudienceTable({
         emptyText={q ? A.noMatch : A.empty}
         align={[undefined, 'right', 'right', 'right', 'right', undefined, 'right']}
         rows={rows.map((r) => [
-          reveal ? r.phone : r.phoneMasked,
+          // The number opens the person's own page: their shares, their friends' opens and claims, timed.
+          <Link key="p" href={`/app/sharing/${r.consumerId}`}>{reveal ? r.phone : r.phoneMasked}</Link>,
           fmt(r.campaigns),
           fmt(r.shares),
           fmt(r.friendsBrought),

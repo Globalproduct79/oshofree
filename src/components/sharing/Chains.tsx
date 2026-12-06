@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Box, EmptyState } from '@/components/og'
 import { SHARING } from '@/lib/copy-sharing'
 import { fmt, usd } from '@/lib/format'
@@ -16,7 +17,13 @@ export function Chains({ chains, reveal }: { chains: readonly Chain[]; reveal: b
           {chains.map((c, i) => (
             <div key={i} className="lead">
               <span className="ph">
-                {c.sharer.named ? (reveal && c.sharer.phone ? c.sharer.phone : c.sharer.phoneMasked) : C.anon(c.sharer.phoneMasked)}
+                {c.sharer.named && c.sharer.consumerId ? (
+                  <Link href={`/app/sharing/${c.sharer.consumerId}`}>
+                    {reveal && c.sharer.phone ? c.sharer.phone : c.sharer.phoneMasked}
+                  </Link>
+                ) : (
+                  C.anon(c.sharer.phoneMasked)
+                )}
               </span>
               <small style={{ color: 'var(--ink3)' }}>{c.campaignName}</small>
               <span className="v" style={{ whiteSpace: 'nowrap' }}>{`${fmt(c.friendsBrought)} ${C.friends} · ${fmt(c.claimsCaused)} ${C.claims} · ${usd(c.rewardCents)}`}</span>

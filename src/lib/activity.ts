@@ -525,7 +525,12 @@ function friendLine(r: Row, c: Campaignish): string {
 
 // Every sharer of the workspace's campaigns, one row per campaign, newest activity first: what they shared on, how
 // many friends opened and claimed, the rewards by status, and (for the row opened) their friends' events.
-export async function workspaceSharers(workspaceId: string, opts: { limit?: number } = {}): Promise<{ rows: SharerRow[]; more: boolean }> {
+// `sharer` narrows to one identity key ('c:<consumerId>' for a named person, 's:<sessionId>' otherwise), which is
+// how the person page reads a single number's whole story.
+export async function workspaceSharers(
+  workspaceId: string,
+  opts: { limit?: number; sharer?: string } = {},
+): Promise<{ rows: SharerRow[]; more: boolean }> {
   const limit = Math.min(MAX_SHARERS, Math.max(PAGE, opts.limit ?? PAGE))
   const campaigns = await db.campaign.findMany({
     where: { workspaceId },
@@ -548,7 +553,7 @@ export async function workspaceSharers(workspaceId: string, opts: { limit?: numb
       (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'pending'), 0))::int AS "pending",
       (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'paid'), 0))::int AS "paid",
       (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'held'), 0))::int AS "held"
-    FROM a WHERE "sharer" IS NOT NULL
+    FROM a WHERE "sharer" IS NOT NULL AND (${opts.sharer ?? null}::text IS NULL OR "sharer" = ${opts.sharer ?? null})
     GROUP BY "campaignId", "sharer"
     ORDER BY max("at") DESC, "campaignId" DESC, "sharer" DESC
     LIMIT ${limit + 1}`)

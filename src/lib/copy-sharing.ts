@@ -77,4 +77,19 @@ export const SHARING = {
     more: 'Show more',
     rewards: { pending: 'pending', paid: 'paid', held: 'held', blocked: 'blocked' },
   },
+  // One person's page: their number, when they joined, and everything their sharing set in motion.
+  person: {
+    crumb: 'Person',
+    lead: 'Everything this number set in motion, newest first, in the market’s time.',
+    joined: (d: string) => `Named on ${d}`,
+    stats: { campaigns: 'Campaigns', shares: 'Shares', friends: 'Friends brought', claims: 'Claims caused' },
+    perCampaign: (name: string) => name,
+    sharedOn: (via: string) => `Shared on ${via}`,
+    notSharedYet: 'Has not shared yet',
+    counts: (opened: number, claimed: number) => `${opened} friend opens · ${claimed} claims`,
+    activity: 'What their friends did',
+    moreLines: (n: number) => `${n} more in Recent activity on the campaign page`,
+    noLines: 'No friend activity yet.',
+    back: 'Sharing',
+  },
 } as const
