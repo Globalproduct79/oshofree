@@ -32,7 +32,10 @@ export default async function SharingPage({
   const { workspace: ws, role } = await requireMember('view')
   const segment = audienceSegment(one(search.segment))
   const shown = peopleWanted(search.people)
-  const q = one(search.q).trim().slice(0, 40)
+  // Full numbers are for the roles that act on campaigns (Owner, Manager, Global); a Viewer reads the
+  // page with masked numbers and no number search (security review, 6 Dec 2026).
+  const reveal = can(role, 'campaigns')
+  const q = reveal ? one(search.q).trim().slice(0, 40) : ''
   const campaignId = one(search.c)
   const s = await workspaceSharing(ws.id)
   // Only campaigns this workspace really has can scope the audience; a pasted ?c= from elsewhere falls back to all.
@@ -95,12 +98,13 @@ export default async function SharingPage({
           q={q}
           campaignId={scope}
           campaigns={s.byCampaign.map(({ id, name }) => ({ id, name }))}
+          reveal={reveal}
         />
       </div>
       <div className="two">
         <div>
           <LoopPanel shares={s.shares} sOpens={s.sOpens} sClaims={s.sClaims} opens={s.opens} pointsPerShare={ws.pointsPerShare} />
-          <Chains chains={chains} />
+          <Chains chains={chains} reveal={reveal} />
         </div>
         <div>
           <Channels rows={channels} />

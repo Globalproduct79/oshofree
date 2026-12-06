@@ -53,6 +53,7 @@ export function AudienceTable({
   q,
   campaignId,
   campaigns,
+  reveal,
 }: {
   rows: AudienceRow[]
   counts: Record<AudienceSegment, number>
@@ -61,6 +62,8 @@ export function AudienceTable({
   q: string
   campaignId: string
   campaigns: AudienceCampaign[]
+  // Full numbers and the number search are for the roles that act on campaigns; a Viewer reads masked rows.
+  reveal: boolean
 }) {
   const at = { segment, q, campaignId }
   return (
@@ -86,18 +89,20 @@ export function AudienceTable({
           </Link>
         ))}
       </div>
-      <form method="get" className="find" role="search">
-        {segment !== 'all' && <input type="hidden" name="segment" value={segment} />}
-        {campaignId && <input type="hidden" name="c" value={campaignId} />}
-        <Search size={16} aria-hidden="true" />
-        <input type="search" name="q" defaultValue={q} placeholder={A.search} aria-label={A.search} />
-      </form>
+      {reveal && (
+        <form method="get" className="find" role="search">
+          {segment !== 'all' && <input type="hidden" name="segment" value={segment} />}
+          {campaignId && <input type="hidden" name="c" value={campaignId} />}
+          <Search size={16} aria-hidden="true" />
+          <input type="search" name="q" defaultValue={q} placeholder={A.search} aria-label={A.search} />
+        </form>
+      )}
       <DataTable
         head={A.head}
         emptyText={q ? A.noMatch : A.empty}
         align={[undefined, 'right', 'right', 'right', 'right', undefined, 'right']}
         rows={rows.map((r) => [
-          r.phone,
+          reveal ? r.phone : r.phoneMasked,
           fmt(r.campaigns),
           fmt(r.shares),
           fmt(r.friendsBrought),
