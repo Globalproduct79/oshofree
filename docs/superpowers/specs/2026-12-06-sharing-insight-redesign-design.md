@@ -68,6 +68,7 @@ The data holds three identity grades: named Consumers (phone-verified), anonymou
 - **Action seam**: layout space only, no selection UI in v1 — my call; checkboxes that trigger nothing are dead UI.
 - **Kept sections**: by-campaign table stays (section 6), points issued folds into the hero — my call.
 - **Joined-at** = `Consumer.createdAt` (the moment they became named); **weeks** = calendar weeks in the workspace country's timezone — my call.
+- **Chains (deviation)**: shipped as flat rows ranked by claims; the spec's "expandable rows" per-chain event drill-down was dropped with the SharerList removal and is a named follow-up, expected to land with the action-seam work (controller ruling at final review).
 
 ## Left to the builder
 

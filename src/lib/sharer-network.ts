@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { Prisma, type ShareVia } from '@prisma/client'
 import { db } from '@/lib/db'
 import { MAX_SHARERS, PAGE } from '@/lib/activity'
@@ -68,7 +69,7 @@ type LinkRow = {
 
 // Every sharer link of the workspace (the campaigns' own Root links are not sharers) with the friends it brought:
 // distinct visitors that opened and distinct visitors that claimed. Two grouped queries, whatever the size.
-async function links(workspaceId: string): Promise<{ rows: LinkRow[]; country: Prisma.WorkspaceGetPayload<{ select: { country: true } }>['country'] }> {
+const links = cache(async (workspaceId: string): Promise<{ rows: LinkRow[]; country: Prisma.WorkspaceGetPayload<{ select: { country: true } }>['country'] }> => {
   const [ws, found, stats] = await Promise.all([
     db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { country: true } }),
     db.shareLink.findMany({
@@ -97,7 +98,7 @@ async function links(workspaceId: string): Promise<{ rows: LinkRow[]; country: P
     opens: by.get(l.id)?.opens ?? 0, claims: by.get(l.id)?.claims ?? 0, lastAt: by.get(l.id)?.lastAt ?? null,
   }))
   return { rows, country: ws.country }
-}
+})
 
 // Monday of the week holding `day` ('YYYY-MM-DD'), moved by `weeks`.
 function mondayOf(day: string, weeks: number): string {
@@ -182,7 +183,10 @@ export async function audienceRows(
         a.consumerId.localeCompare(b.consumerId),
     )
     .slice(0, Math.max(0, opts.limit))
-    .map(({ repeat: _repeat, ...r }): AudienceRow => r)
+    .map((r): AudienceRow => ({
+      consumerId: r.consumerId, phoneMasked: r.phoneMasked, campaigns: r.campaigns, shares: r.shares,
+      friendsBrought: r.friendsBrought, claimsCaused: r.claimsCaused, rewards: r.rewards, lastActiveAt: r.lastActiveAt,
+    }))
   return { rows: shown, counts }
 }
 
