@@ -16,9 +16,9 @@ import { audienceRows, audienceSegment, channelConversion, networkSummary, peopl
 
 const S = SHARING
 
-// Sharing: the network the offers built. The hero is the audience as one number; the left column is the loop, the chains
-// and the channels that convert; the right is the named audience (a segment per tab, ?segment= and ?people=) and the
-// by-campaign table. Until a campaign has been live on Phoenix that table holds one line saying so, with New campaign
+// Sharing: the network the offers built. The hero is the audience as one number; the named audience (a segment per tab,
+// ?segment= and ?people=) takes the full width under it; below, the loop and the chains sit beside the channels that
+// convert and the by-campaign table. Until a campaign has been live on Phoenix that table holds one line saying so, with New campaign
 // for those who can make one.
 export default async function SharingPage({
   searchParams,
@@ -60,14 +60,16 @@ export default async function SharingPage({
         actions={null}
       />
       <NetworkHero s={network} />
+      <div className="aud">
+        <AudienceTable rows={audience.rows} counts={audience.counts} segment={segment} shown={shown} />
+      </div>
       <div className="two">
         <div>
           <LoopPanel shares={s.shares} sOpens={s.sOpens} sClaims={s.sClaims} opens={s.opens} pointsPerShare={ws.pointsPerShare} />
           <Chains chains={chains} />
-          <Channels rows={channels} />
         </div>
         <div>
-          <AudienceTable rows={audience.rows} counts={audience.counts} segment={segment} shown={shown} />
+          <Channels rows={channels} />
           <Box title={S.byCampaign.title}>
             <DataTable
               head={S.byCampaign.head}
