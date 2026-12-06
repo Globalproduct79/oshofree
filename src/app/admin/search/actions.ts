@@ -1,9 +1,9 @@
 'use server'
 
-import { searchPlatform, type PlatformSearch } from '@/lib/search'
+import { searchPlatform } from '@/lib/search'
 import { requireAdmin } from '@/lib/session'
 
-export async function platformSearchAction(q: string): Promise<PlatformSearch> {
+export async function platformSearchAction(q: string) {
   await requireAdmin()
   return searchPlatform(q)
 }

@@ -1,8 +1,8 @@
 import { PageHead } from '@/components/shell/PageHead'
-import { Box, TokenChip } from '@/components/og'
+import { Box } from '@/components/og'
 import { AUTH_AND_LIMITS, contractBoxes, REFERENCE_BOXES } from '@/lib/api-docs'
 import { appUrl } from '@/lib/app-url'
-import { hashKey } from '@/lib/channels'
+
 import { API_COPY } from '@/lib/copy-api'
 import { SHELL } from '@/lib/copy-shell'
 import { db } from '@/lib/db'
@@ -21,13 +21,6 @@ export default async function ApiDocsPage() {
   const base = appUrl()
   const now = new Date()
   const phoenix = await db.channel.findUnique({ where: { key: 'phoenix' } })
-  // The seeded development key, outside production and only while Phoenix still accepts it.
-  const dev = process.env.NODE_ENV !== 'production' ? process.env.DEMO_CHANNEL_KEY : undefined
-  const devHash = dev && hashKey(dev)
-  const devAccepted =
-    phoenix !== null &&
-    (devHash === phoenix.apiKeyHash ||
-      (devHash === phoenix.previousKeyHash && phoenix.previousKeyValidUntil !== null && phoenix.previousKeyValidUntil > now))
 
   return (
     <>
@@ -54,15 +47,6 @@ export default async function ApiDocsPage() {
                   </td>
                   <td>{phoenix ? K.created(fd(phoenix.keyCreatedAt, 'UTC')) : K.notSetUp}</td>
                 </tr>
-                {devAccepted && (
-                  <tr>
-                    <td>{K.devKey}</td>
-                    <td>
-                      <TokenChip>{dev}</TokenChip>
-                      <div className="sub">{K.devKeyNote}</div>
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </Box>

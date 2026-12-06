@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import { COMPONENTS, type PlacementKey } from '@/lib/copy-components'
 import { CreativeMedia } from './CreativeMedia'
-import { DemoPill } from './DemoPill'
 import { StatusBadge, type StatusKey } from './StatusBadge'
 
 export type CardModel = {
@@ -31,8 +30,6 @@ export type CardModel = {
   spendPct?: number
   // A line under the sub-line naming who created the campaign (Platform › Advertisers › workspace).
   createdBy?: string
-  // Its workspace is the seed's (Prompt 9): the Demo pill on the cover's free corner (Review's "Live now").
-  demo?: boolean
 }
 
 const clampPct = (n: number) => (Number.isNaN(n) ? 0 : Math.min(100, Math.max(0, n)))
@@ -96,12 +93,5 @@ export function CampaignCard({
       {body}
     </div>
   )
-  // A demo workspace's card: the pill sits on the cover but after the link, not in it, so the link keeps its own name.
-  return c.demo ? (
-    <div className="ccw">
-      {card} <DemoPill />
-    </div>
-  ) : (
-    card
-  )
+  return card
 }

@@ -6,6 +6,14 @@ import { IMAGE_KEY_RE, VIDEO_KEY_RE } from '@/lib/image-rules'
 import { tokens } from '@/lib/tokens'
 
 // No database here: the campaign form imports this in the browser.
+//
+// Validation runs in three layers, and each has one job:
+//   1. `campaignInput` (Zod) — the shape: types, enums, lengths, exactly one flight. It guards the wire.
+//   2. `firstRefusal()` — the business rules, in the prototype's ADV §3 order, returning the first
+//      failing FIELD so the form can mark it and move the cursor there.
+//   3. `checkCampaign()` — the verdict both sides call: schema first; when the schema refuses, the
+//      rules run again on a loosely-coerced candidate so the user still gets a rule's sentence
+//      (never Zod's words), and only an un-named field falls back to COPY.invalid.other.
 
 // Stored as the WHATWG serialisation: path and query percent-encoded, host punycoded, so it is
 // always a valid Location header. Unparseable input passes through for validateCampaign to refuse.

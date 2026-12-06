@@ -348,7 +348,7 @@ test('Advertiser: the Manager publishes an offer, Phoenix shares it, a friend cl
     const texts = await box(member, ACTIVITY.title).getByRole('listitem').allTextContents()
     const at = (what: string) => texts.findIndex((t) => t.startsWith(`${what} · `))
     const chain = [
-      ACTIVITY.reward(REWARD_AMOUNT, SHARER, 'queued', null),
+      ACTIVITY.reward(REWARD_AMOUNT, SHARER, 'pending', null),
       ACTIVITY.friendClaim.code(SHARER),
       ACTIVITY.friendOpen(SHARER),
       ACTIVITY.share(SHARER, ACTIVITY.via.whatsapp),

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { Prisma, type PayoutStatus, type ShareLink } from '@prisma/client'
 import { POST as postClaim } from '@/app/o/[code]/claim/route'
 import { POST as postDetails } from '@/app/o/[code]/details/route'
+import { POST as postVerify } from '@/app/o/[code]/verify/route'
+import { detailsThroughOtp } from '../fixtures/otp'
 import { db } from '@/lib/db'
 import { normalisePhone, upsertConsumer } from '@/lib/consumers'
 import { recordClaim } from '@/lib/link-events'
@@ -74,7 +76,7 @@ describe('onSuccessfulShare', () => {
     // ₦50 at ₦1,500 to the dollar is 3.33 cents.
     expect(payout).toMatchObject({
       campaignId: w.campaign.id, workspaceId: w.ws.id, shareLinkId: link.id, sharerConsumerId: link.consumerId,
-      sharerSessionId: 'dev-ada', claimEventKey: key, amountLocal: 50, amountCents: 3, status: 'queued', reason: null,
+      sharerSessionId: 'dev-ada', claimEventKey: key, amountLocal: 50, amountCents: 3, status: 'pending', reason: null,
       createdAt: NOW, sentAt: null,
     })
     expect(await rewardLines()).toMatchObject([
@@ -114,7 +116,7 @@ describe('onSuccessfulShare', () => {
     await db.marketFx.deleteMany()
     await db.campaign.update({ where: { id: w.campaign.id }, data: { rewardLocal: 0, fxPerUsd: null } })
     const free = await share(link)
-    expect(free).toMatchObject({ amountLocal: 0, amountCents: 0, status: 'queued' })
+    expect(free).toMatchObject({ amountLocal: 0, amountCents: 0, status: 'pending' })
     // A zero reward still earns points but posts no empty ledger line.
     expect(await rewardLines()).toHaveLength(2)
     expect(await points()).toHaveLength(3)
@@ -133,7 +135,7 @@ describe('onSuccessfulShare', () => {
     expect(rewardCents(0, 1550)).toBe(0)
     const w = await world({}, { rewardLocal: 145, fxPerUsd: 1000 })
     const link = await sharerLink(w, ADA, 'dev-ada')
-    expect(await share(link)).toMatchObject({ amountLocal: 145, amountCents: 15, status: 'queued' })
+    expect(await share(link)).toMatchObject({ amountLocal: 145, amountCents: 15, status: 'pending' })
     expect((await rewardLines()).map((l) => l.amountCents)).toEqual([-15])
   })
 
@@ -144,8 +146,8 @@ describe('onSuccessfulShare', () => {
     expect(await share(phoenix)).toMatchObject({ status: 'held', reason: 'no_phone', amountCents: 10, sharerConsumerId: null })
     expect(await share(ada, { friendVisitorId: 'dev-ada' })).toMatchObject({ status: 'blocked', reason: 'same_device' })
     // 20 % of $1 is 20 cents. The held 10 is not charged, so two queued 10s fit and a third does not.
-    expect(await share(ada)).toMatchObject({ status: 'queued' })
-    expect(await share(ada)).toMatchObject({ status: 'queued' })
+    expect(await share(ada)).toMatchObject({ status: 'pending' })
+    expect(await share(ada)).toMatchObject({ status: 'pending' })
     expect(await share(ada)).toMatchObject({ status: 'rejected', reason: 'cap' })
     expect(await rewardLines()).toHaveLength(2)
     expect((await points()).map((p) => [p.sharerSessionId, p.points]).sort()).toEqual([['dev-ada', 10], ['dev-ada', 10], ['sess-1', 10]])
@@ -158,8 +160,8 @@ describe('onSuccessfulShare', () => {
     const held = [await share(phoenix), await share(phoenix)]
     expect(held.map((p) => p.status)).toEqual(['held', 'held'])
     const ada = await sharerLink(w, ADA, 'dev-ada')
-    expect(await share(ada)).toMatchObject({ status: 'queued' })
-    await expect(releasePayout(held[0].id, w.user.id)).resolves.toMatchObject({ status: 'queued' })
+    expect(await share(ada)).toMatchObject({ status: 'pending' })
+    await expect(releasePayout(held[0].id, w.user.id)).resolves.toMatchObject({ status: 'pending' })
     await expect(releasePayout(held[1].id, w.user.id)).rejects.toBe('CAP')
     expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: held[1].id } })).status).toBe('held')
     expect(await rewardLines()).toHaveLength(2)
@@ -191,14 +193,14 @@ describe('releasePayout and rejectPayout', () => {
     const held = await share(await sharerLink(w, null, 'sess-1'))
     const later = new Date(NOW.getTime() + 3600_000)
     const released = await releasePayout(held.id, w.user.id, later)
-    expect(released).toMatchObject({ id: held.id, status: 'queued', reason: null })
-    expect(await releasePayout(held.id, w.user.id, later)).toMatchObject({ status: 'queued' })
+    expect(released).toMatchObject({ id: held.id, status: 'pending', reason: null })
+    expect(await releasePayout(held.id, w.user.id, later)).toMatchObject({ status: 'pending' })
     expect(await rewardLines()).toMatchObject([{ amountCents: -3, at: later, dedupeKey: `reward:${held.id}`, description: 'Buy 2 get 1 — share rewards' }])
     expect(await points()).toHaveLength(1)
     expect(await db.auditEvent.findMany({ select: { action: true, targetType: true, targetId: true, workspaceId: true, actorId: true, before: true, after: true } }))
       .toEqual([{
         action: 'reward.release', targetType: 'RewardPayout', targetId: held.id, workspaceId: w.ws.id, actorId: w.user.id,
-        before: { status: 'held', reason: 'no_phone' }, after: { status: 'queued' },
+        before: { status: 'held', reason: 'no_phone' }, after: { status: 'pending' },
       }])
     await expect(releasePayout('nope', w.user.id)).rejects.toBe('NOT_FOUND')
   })
@@ -212,7 +214,7 @@ describe('releasePayout and rejectPayout', () => {
     await db.rewardPayout.create({
       data: {
         campaignId: w.campaign.id, workspaceId: w.ws.id, shareLinkId: ada.id, sharerConsumerId: ada.consumerId,
-        claimEventKey: await claimOn(ada), amountLocal: 150, amountCents: 10, status: 'sent', createdAt: NOW,
+        claimEventKey: await claimOn(ada), amountLocal: 150, amountCents: 10, status: 'paid', createdAt: NOW,
       },
     })
     await expect(releasePayout(held.id, w.user.id)).rejects.toBe('CAP')
@@ -226,7 +228,7 @@ describe('releasePayout and rejectPayout', () => {
     const queued = await share(await sharerLink(w, ADA, 'dev-ada'))
     expect(await rejectPayout(held.id, w.user.id)).toMatchObject({ status: 'rejected', reason: 'manual' })
     expect(await rejectPayout(held.id, w.user.id)).toMatchObject({ status: 'rejected', reason: 'manual' })
-    expect(await rejectPayout(queued.id, w.user.id)).toMatchObject({ status: 'queued', reason: null })
+    expect(await rejectPayout(queued.id, w.user.id)).toMatchObject({ status: 'pending', reason: null })
     const sess = await db.pointsLedger.aggregate({ where: { sharerSessionId: 'sess-1' }, _sum: { points: true } })
     expect(sess._sum.points).toBe(0)
     expect(await db.auditEvent.findMany({ select: { action: true, targetId: true, before: true, after: true } })).toEqual([
@@ -237,7 +239,7 @@ describe('releasePayout and rejectPayout', () => {
 })
 
 describe('the aggregator', () => {
-  const queue = async (w: World, link: ShareLink, amounts: number[], status: PayoutStatus = 'queued') => {
+  const queue = async (w: World, link: ShareLink, amounts: number[], status: PayoutStatus = 'pending') => {
     for (const amountCents of amounts) {
       // A second apart, in call order.
       await db.rewardPayout.create({
@@ -259,7 +261,7 @@ describe('the aggregator', () => {
     expect(await balance()).toBe(4)
     const rows = await db.rewardPayout.findMany({ orderBy: { createdAt: 'asc' } })
     expect(rows.map((p) => [p.amountCents, p.status, p.sentAt])).toEqual([
-      [3, 'sent', NOW], [8, 'queued', null], [3, 'sent', NOW], [1, 'held', null],
+      [3, 'paid', NOW], [8, 'pending', null], [3, 'paid', NOW], [1, 'held', null],
     ])
     await topUpAggregator(4, w.user.id)
     expect(await sendQueuedPayouts(NOW)).toEqual({ sent: 1, skipped: 0 })
@@ -316,9 +318,7 @@ describe("a friend's claim on the landing page", () => {
   const claim = (code: string, visitor: string) =>
     postClaim(new Request(`http://localhost/o/${code}/claim`, { method: 'POST', body: new URLSearchParams(), headers: { cookie: `og_v=${visitor}` } }), params(code))
   const leaveDetails = (code: string, visitor: string, phone: string) =>
-    postDetails(new Request(`http://localhost/o/${code}/details`, {
-      method: 'POST', body: new URLSearchParams({ phone }), headers: { cookie: `og_v=${visitor}` },
-    }), params(code))
+    detailsThroughOtp(postDetails, postVerify, code, { name: 'Friend', phone }, { cookie: `og_v=${visitor}` })
 
   // A landing-page sharer: they open a Phoenix sharer's link, leave their number and get their own link.
   async function landingSharer(w: World, channelLink: ShareLink, phone: string) {
@@ -341,7 +341,7 @@ describe("a friend's claim on the landing page", () => {
     expect((await claim(ada.link.code, friend)).status).toBe(200)
     expect(await db.linkEvent.count({ where: { linkId: ada.link.id, type: 'Claim' } })).toBe(2)
     expect(await db.rewardPayout.findMany()).toMatchObject([
-      { shareLinkId: ada.link.id, claimEventKey: first.id, sharerConsumerId: ada.link.consumerId, status: 'queued', amountCents: 3 },
+      { shareLinkId: ada.link.id, claimEventKey: first.id, sharerConsumerId: ada.link.consumerId, status: 'pending', amountCents: 3 },
     ])
 
     await claim(ada.link.code, ada.device)
@@ -372,7 +372,7 @@ describe("a friend's claim on the landing page", () => {
     await claim(c.link.code, friend)
     const on = (link: ShareLink) => db.rewardPayout.findMany({ where: { shareLinkId: link.id }, select: { status: true, reason: true } })
     expect([await on(a.link), await on(b.link), await on(c.link)]).toEqual([
-      [{ status: 'queued', reason: null }], [{ status: 'queued', reason: null }], [{ status: 'held', reason: 'phone_reuse' }],
+      [{ status: 'pending', reason: null }], [{ status: 'pending', reason: null }], [{ status: 'held', reason: 'phone_reuse' }],
     ])
   })
 
@@ -391,8 +391,8 @@ describe("a friend's claim on the landing page", () => {
     const on = (link: ShareLink) => db.rewardPayout.findMany({ where: { shareLinkId: link.id }, select: { status: true, reason: true } })
     expect([await on(f.link), await on(s.link), await on(x.link), await on(y.link)]).toEqual([
       [{ status: 'blocked', reason: 'same_device' }],
-      [{ status: 'queued', reason: null }],
-      [{ status: 'queued', reason: null }],
+      [{ status: 'pending', reason: null }],
+      [{ status: 'pending', reason: null }],
       [{ status: 'held', reason: 'phone_reuse' }],
     ])
   })

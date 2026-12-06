@@ -97,7 +97,7 @@ describe('the referral journey', () => {
     // ₦50 at the campaign's ₦1,550 is 3.23 cents: 3 (the market's ₦1,000 now would make it 5).
     expect(payout).toMatchObject({
       campaignId: campaign.id, workspaceId: ws.id, shareLinkId: link.id, claimEventKey: claimEvent.id,
-      sharerConsumerId: link.consumerId, sharerSessionId: SESSION, amountLocal: 50, amountCents: 3, status: 'queued', reason: null,
+      sharerConsumerId: link.consumerId, sharerSessionId: SESSION, amountLocal: 50, amountCents: 3, status: 'pending', reason: null,
       sentAt: null,
     })
     expect(await db.pointsLedger.findMany({ select: { id: true, consumerId: true, campaignId: true, points: true } })).toEqual([
@@ -121,19 +121,19 @@ describe('the referral journey', () => {
     expect(report.sharing.cards.find((c) => c.title === CAMPAIGN_COPY.sharingBox.rewardsPaid)?.sub).toBe(`${reward} airtime`)
     expect(await workspaceSharing(ws.id)).toMatchObject({ shares: 1, sOpens: 1, sClaims: 1, rewardCents: 3 })
     const before = (await workspaceSharers(ws.id)).rows
-    expect(before).toMatchObject([{ who: sharer, opened: 1, claimed: 1, rewards: `${reward} queued` }])
+    expect(before).toMatchObject([{ who: sharer, opened: 1, claimed: 1, rewards: `${reward} Pending` }])
     expect(await rewardsLedgerRows()).toMatchObject([{ campaignId: campaign.id, successfulShares: 1, owedCents: 3 }])
-    expect(await monthTotals(new Date())).toEqual({ earnedCents: 3, sentCents: 0, queuedCents: 3 })
+    expect(await monthTotals(new Date())).toEqual({ earnedCents: 3, paidCents: 0, pendingCents: 3 })
 
     // 6. The daily job sends it: sent, dated, and the aggregator balance down by exactly its cents.
     const now = new Date()
     expect(await sendRun(now)).toEqual({ payouts: 1, errors: [] })
-    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'sent', sentAt: now })
+    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'paid', sentAt: now })
     expect(await balance()).toBe(10_000 - 3)
-    expect((await workspaceSharers(ws.id)).rows).toMatchObject([{ who: sharer, rewards: `${reward} sent` }])
-    expect(await monthTotals(new Date())).toEqual({ earnedCents: 3, sentCents: 3, queuedCents: 0 })
+    expect((await workspaceSharers(ws.id)).rows).toMatchObject([{ who: sharer, rewards: `${reward} Paid` }])
+    expect(await monthTotals(new Date())).toEqual({ earnedCents: 3, paidCents: 3, pendingCents: 0 })
     const lines = (await campaignActivity(campaign)).lines.map((l) => l.text)
-    expect(lines.some((t) => t.startsWith(`${ACTIVITY.reward(reward, sharer, 'sent', null)} · `))).toBe(true)
+    expect(lines.some((t) => t.startsWith(`${ACTIVITY.reward(reward, sharer, 'paid', null)} · `))).toBe(true)
     expect(lines.some((t) => t.startsWith(`${ACTIVITY.points(10, sharer)} · `))).toBe(true)
 
     // 7. Sending changed no money the advertiser sees: one ledger line, equal to the campaign's reward spend.

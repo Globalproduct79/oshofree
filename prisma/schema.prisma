@@ -119,8 +119,8 @@ enum LedgerKind {
 }
 
 enum PayoutStatus {
-  queued
-  sent
+  pending
+  paid
   held
   blocked
   rejected
@@ -326,6 +326,23 @@ model Consumer {
   name       String?
   createdAt  DateTime    @default(now())
   shareLinks ShareLink[]
+}
+
+// A claim's OTP step (spec: Claim is "confirmed by OTP"; OshoFree owns the verification, decided 6 Dec 2026).
+// One row per code sent; only the SHA-256 of the code is stored. The consumer row is created only after
+// verifyChallenge succeeds, so no unverified number ever becomes a Consumer.
+model OtpChallenge {
+  id         String    @id @default(cuid())
+  phone      String
+  name       String
+  codeHash   String
+  offerCode  String // the /o/[code] the claim came from, to resume the flow
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
 }
 
 model LinkEvent {

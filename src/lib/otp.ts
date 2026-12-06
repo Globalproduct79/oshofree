@@ -1,0 +1,80 @@
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
+import { db } from '@/lib/db'
+import { smsProvider } from '@/lib/sms'
+
+// The claim's OTP step (OshoFree owns the verification, decided 6 Dec 2026): a 6-digit code goes to the
+// number the visitor left, and only a verified challenge lets the claim continue, so no unverified number
+// ever becomes a Consumer. Only the code's SHA-256 is stored. A challenge takes 5 tries in 10 minutes;
+// a second code for the same number waits a minute.
+
+const CODE_DIGITS = 6
+const EXPIRY_MS = 10 * 60 * 1000
+const MAX_ATTEMPTS = 5
+const RESEND_WAIT_MS = 60 * 1000
+
+export type CreateChallenge = { ok: true; id: string } | { ok: false; error: 'THROTTLED' }
+export type VerifyChallenge =
+  | { ok: true; phone: string; name: string; offerCode: string }
+  // WRONG_CODE leaves the challenge open (attempts counted) and carries the phone so the form can
+  // re-render its lead; the rest mean start over.
+  | { ok: false; error: 'WRONG_CODE'; phone: string }
+  | { ok: false; error: 'EXPIRED' | 'LOCKED' | 'NOT_FOUND' }
+
+const hash = (code: string) => createHash('sha256').update(code).digest('hex')
+
+// Equal time whatever differs: both sides are fixed-length sha256 hex.
+function sameCode(codeHash: string, candidate: string): boolean {
+  return timingSafeEqual(Buffer.from(codeHash, 'hex'), Buffer.from(hash(candidate), 'hex'))
+}
+
+// A code with CODE_DIGITS digits, left-padded: '042817' is as likely as '942817'.
+// OTP_TEST_CODE pins it for the e2e browser, which cannot read the server's log; production ignores it.
+function newCode(): string {
+  const fixed = process.env.OTP_TEST_CODE
+  if (fixed && process.env.NODE_ENV !== 'production') return fixed
+  return String(randomInt(0, 10 ** CODE_DIGITS)).padStart(CODE_DIGITS, '0')
+}
+
+// Makes the challenge and sends its code. Refused while a challenge for the same number is under a
+// minute old (THROTTLED), so a double tap or a guessing script cannot stream SMS at one phone.
+export async function createChallenge(
+  phone: string,
+  name: string,
+  offerCode: string,
+  now = new Date(),
+): Promise<CreateChallenge> {
+  const recent = await db.otpChallenge.findFirst({
+    where: { phone, createdAt: { gt: new Date(now.getTime() - RESEND_WAIT_MS) } },
+    select: { id: true },
+  })
+  if (recent) return { ok: false, error: 'THROTTLED' }
+  const code = newCode()
+  const row = await db.otpChallenge.create({
+    data: { phone, name, codeHash: hash(code), offerCode, expiresAt: new Date(now.getTime() + EXPIRY_MS) },
+  })
+  await smsProvider().send(phone, `Your OshoFree code is ${code}`)
+  return { ok: true, id: row.id }
+}
+
+// Judges one try. The attempt is counted atomically before the code is compared, so five wrong
+// guesses lock the challenge even when they race; expiry and a spent (verified) challenge refuse
+// without burning an attempt's slot on a row that no longer takes one.
+export async function verifyChallenge(id: string, code: string, now = new Date()): Promise<VerifyChallenge> {
+  const taken = await db.otpChallenge.updateMany({
+    where: { id, verifiedAt: null, expiresAt: { gt: now }, attempts: { lt: MAX_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  })
+  if (taken.count === 0) {
+    const row = await db.otpChallenge.findUnique({ where: { id } })
+    if (!row) return { ok: false, error: 'NOT_FOUND' }
+    if (row.verifiedAt || row.expiresAt <= now) return { ok: false, error: 'EXPIRED' }
+    return { ok: false, error: 'LOCKED' }
+  }
+  const row = await db.otpChallenge.findUniqueOrThrow({ where: { id } })
+  if (!sameCode(row.codeHash, code)) {
+    if (row.attempts >= MAX_ATTEMPTS) return { ok: false, error: 'LOCKED' }
+    return { ok: false, error: 'WRONG_CODE', phone: row.phone }
+  }
+  await db.otpChallenge.update({ where: { id }, data: { verifiedAt: now } })
+  return { ok: true, phone: row.phone, name: row.name, offerCode: row.offerCode }
+}

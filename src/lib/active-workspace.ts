@@ -15,10 +15,9 @@ export type SwitcherItem = {
   type: WorkspaceType
   country: string
   status: WorkspaceStatus
-  demo: boolean
 }
 
-const pick = { id: true, name: true, type: true, country: true, status: true, demo: true } as const
+const pick = { id: true, name: true, type: true, country: true, status: true } as const
 const statusRank: Record<WorkspaceStatus, number> = { approved: 0, pending: 1, declined: 2 }
 
 // The only writer of the cookie: Global may pick any workspace, everyone else only their own.

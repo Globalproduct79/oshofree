@@ -8,6 +8,12 @@ import { currentFx } from '@/lib/rates'
 
 // A sharer's airtime for a friend's claim (spec §6.7, §6.14): the payout, its ledger line, the sharer's
 // points, Global's review of held payouts, and the Reloadly balance that sends them.
+//
+// The wallet boundary (decided 6 Dec 2026): Phoenix owns the consumer wallet UI. Points become
+// airtime, data or vouchers inside the Phoenix app, on the Phoenix line. OshoFree's whole part is
+// writing PointsLedger rows here — it serves no consumer wallet page, no balance view, no consumer
+// session. The reads of PointsLedger elsewhere (reports, activity, the rewards ledger) are brand and
+// Global metrics, not consumer features. Do not build a consumer-facing wallet in this repo.
 
 export const AGGREGATOR_ID = 'reloadly'
 const MAX_INT = 2_147_483_647
@@ -90,9 +96,9 @@ async function createPayout(tx: Tx, input: ShareInput): Promise<RewardPayout> {
       amountLocal, amountCents, status: verdict.status, reason: verdict.reason, createdAt: now,
     },
   })
-  if (payout.status === 'queued') await chargeFor(tx, payout, campaign.name, now)
+  if (payout.status === 'pending') await chargeFor(tx, payout, campaign.name, now)
   // A successful share earns points, held or not; a blocked or rejected one does not.
-  if ((payout.status === 'queued' || payout.status === 'held') && workspace.pointsPerShare > 0) {
+  if ((payout.status === 'pending' || payout.status === 'held') && workspace.pointsPerShare > 0) {
     await tx.pointsLedger.create({
       data: {
         id: pointsId(payout.id), consumerId: link.consumerId, sharerSessionId: link.sharerSessionId,
@@ -136,7 +142,7 @@ export async function releasePayout(id: string, byUserId: string, now = new Date
       _sum: { amountCents: true },
     })
     if ((_sum.amountCents ?? 0) + current.amountCents > rewardCapCents(campaign, campaign.workspace)) throw 'CAP'
-    const { count } = await tx.rewardPayout.updateMany({ where: { id, status: 'held' }, data: { status: 'queued', reason: null } })
+    const { count } = await tx.rewardPayout.updateMany({ where: { id, status: 'held' }, data: { status: 'pending', reason: null } })
     if (!count) return false
     await chargeFor(tx, current, campaign.name, now)
     return true
@@ -144,7 +150,7 @@ export async function releasePayout(id: string, byUserId: string, now = new Date
   if (!released && opts.strict) throw 'NOT_HELD'
   if (released) {
     await audit(byUserId, 'reward.release', { type: 'RewardPayout', id, workspaceId: payout.workspaceId },
-      { status: 'held', reason: payout.reason }, { status: 'queued' })
+      { status: 'held', reason: payout.reason }, { status: 'pending' })
   }
   return db.rewardPayout.findUniqueOrThrow({ where: { id } })
 }
@@ -188,13 +194,13 @@ async function lockedBalance(tx: Tx): Promise<number> {
   return balanceCents
 }
 
-// Sends queued payouts oldest first while the aggregator balance covers each one; a payout the balance
-// cannot cover stays queued for the next run, so the balance never goes below zero.
+// Sends pending payouts oldest first while the aggregator balance covers each one; a payout the balance
+// cannot cover stays pending for the next run, so the balance never goes below zero.
 export async function sendQueuedPayouts(now = new Date()): Promise<{ sent: number; skipped: number }> {
   return db.$transaction(async (tx) => {
     let balance = await lockedBalance(tx)
     const queued = await tx.rewardPayout.findMany({
-      where: { status: 'queued' },
+      where: { status: 'pending' },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, amountCents: true },
     })
@@ -206,9 +212,9 @@ export async function sendQueuedPayouts(now = new Date()): Promise<{ sent: numbe
     }
     for (let i = 0; i < send.length; i += SEND_BATCH) {
       const ids = send.slice(i, i + SEND_BATCH)
-      const { count } = await tx.rewardPayout.updateMany({ where: { id: { in: ids }, status: 'queued' }, data: { status: 'sent', sentAt: now } })
+      const { count } = await tx.rewardPayout.updateMany({ where: { id: { in: ids }, status: 'pending' }, data: { status: 'paid', sentAt: now } })
       // Only this function moves a payout out of the queue, under the account lock.
-      if (count !== ids.length) throw new Error('A queued payout changed while sending')
+      if (count !== ids.length) throw new Error('A pending payout changed while sending')
     }
     if (send.length) await tx.aggregatorAccount.update({ where: { id: AGGREGATOR_ID }, data: { balanceCents: balance } })
     return { sent: send.length, skipped: queued.length - send.length }

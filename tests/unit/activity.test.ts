@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { GET as openLanding } from '@/app/o/[code]/route'
 import { POST as claimLanding } from '@/app/o/[code]/claim/route'
 import { POST as detailsLanding } from '@/app/o/[code]/details/route'
+import { POST as verifyLanding } from '@/app/o/[code]/verify/route'
 import { GET as shareLanding } from '@/app/o/[code]/share/route'
+import { detailsThroughOtp } from '../fixtures/otp'
 import { campaignActivity, isLineKey, lineAnchor, sharersWanted, workspaceSharers } from '@/lib/activity'
 import { claimOffer } from '@/lib/claims'
 import { db } from '@/lib/db'
@@ -102,7 +104,7 @@ async function story(w: World) {
   const landingCode = await db.claimCode.create({
     data: { code: 'PHX-ABCD', campaignId: w.campaign.id, channelId: w.phoenix.id, sessionId: 'bayo-phone', day: at('2026-11-13T00:00:00Z'), validUntil: w.campaign.endsAt, createdAt: at('2026-11-13T10:25:00Z') },
   })
-  const paid = await payout(w, adaLink.id, friendClaim.id, '2026-11-13T10:25:00Z', 'queued', { consumerId: ada.id, session: 'anon-ada1' })
+  const paid = await payout(w, adaLink.id, friendClaim.id, '2026-11-13T10:25:00Z', 'pending', { consumerId: ada.id, session: 'anon-ada1' })
   const pts = await db.pointsLedger.create({
     data: { id: `points:${paid.id}`, consumerId: ada.id, sharerSessionId: 'anon-ada1', campaignId: w.campaign.id, points: 10, createdAt: at('2026-11-13T10:25:00Z') },
   })
@@ -117,7 +119,7 @@ describe('campaignActivity', () => {
     expect({ next, line, windowed }).toEqual({ next: null, line: null, windowed: false })
     expect(texts(lines)).toEqual([
       '10 points for +234 80• ••• 4567 · 13 Nov, 11:25',
-      '₦50 airtime for +234 80• ••• 4567 queued · 13 Nov, 11:25',
+      '₦50 airtime for +234 80• ••• 4567 Pending · 13 Nov, 11:25',
       'A friend of +234 80• ••• 4567 took claim code PHX-•••• · 13 Nov, 11:25',
       '+234 80• ••• 2222 shared via SMS (friend of +234 80• ••• 4567) · 13 Nov, 11:22',
       'A friend of +234 80• ••• 4567 opened the offer · 13 Nov, 11:20',
@@ -262,7 +264,7 @@ describe('campaignActivity', () => {
     const found = await campaignActivity(w.campaign, { line: `reward-${held.id}` })
     expect(found).toMatchObject({ line: `reward-${held.id}`, windowed: true, next: null })
     expect(texts(found.lines)).toEqual([
-      '₦50 airtime for Phoenix user · ••9z9z held — No phone number · 10 Nov, 10:00',
+      '₦50 airtime for Phoenix user · ••9z9z Held — No phone number · 10 Nov, 10:00',
       'A friend of Phoenix user · ••9z9z took claim code PHX-•••• · 10 Nov, 10:00',
       'Phoenix user · ••9z9z shared via WhatsApp · 10 Nov, 09:00',
     ])
@@ -272,11 +274,11 @@ describe('campaignActivity', () => {
     expect(top.next).not.toBeNull()
   })
 
-  it("says each reward's state and why it was not queued, and points taken back", async () => {
+  it("says each reward's state and why it was not paid, and points taken back", async () => {
     const w = await world()
     const ada = await consumer(ADA)
     const l = await link(w, { sharerSessionId: 'anon-ada1', consumerId: ada.id, via: 'x', createdAt: at('2026-11-13T07:00:00Z') })
-    const cases: [PayoutStatus, string | undefined][] = [['sent', undefined], ['blocked', 'same_device'], ['rejected', 'cap'], ['rejected', 'manual'], ['held', 'phone_reuse']]
+    const cases: [PayoutStatus, string | undefined][] = [['paid', undefined], ['blocked', 'same_device'], ['rejected', 'cap'], ['rejected', 'manual'], ['held', 'phone_reuse']]
     for (const [i, [status, reason]] of cases.entries()) {
       const c = await linkEvent(l.id, 'Claim', `2026-11-13T08:0${i}:00Z`)
       await payout(w, l.id, c.id, `2026-11-13T08:0${i}:00Z`, status, { consumerId: ada.id, reason })
@@ -285,11 +287,11 @@ describe('campaignActivity', () => {
     const rewards = texts((await campaignActivity(w.campaign)).lines).filter((t) => /airtime|points/.test(t))
     expect(rewards).toEqual([
       '10 points taken back from +234 80• ••• 4567 · 13 Nov, 10:00',
-      '₦50 airtime for +234 80• ••• 4567 held — Phone reused across sharers · 13 Nov, 09:04',
-      '₦50 airtime for +234 80• ••• 4567 rejected — Rejected by Global · 13 Nov, 09:03',
-      '₦50 airtime for +234 80• ••• 4567 rejected — Over the campaign cap · 13 Nov, 09:02',
-      '₦50 airtime for +234 80• ••• 4567 blocked — Same device · 13 Nov, 09:01',
-      '₦50 airtime for +234 80• ••• 4567 sent · 13 Nov, 09:00',
+      '₦50 airtime for +234 80• ••• 4567 Held — Phone reused across sharers · 13 Nov, 09:04',
+      '₦50 airtime for +234 80• ••• 4567 Rejected — Rejected by Global · 13 Nov, 09:03',
+      '₦50 airtime for +234 80• ••• 4567 Rejected — Over the campaign cap · 13 Nov, 09:02',
+      '₦50 airtime for +234 80• ••• 4567 Blocked — Same device · 13 Nov, 09:01',
+      '₦50 airtime for +234 80• ••• 4567 Paid · 13 Nov, 09:00',
     ])
   })
 
@@ -307,7 +309,7 @@ describe('campaignActivity', () => {
     await payout(w, l.id, c.id, '2026-11-13T10:05:00Z', 'held', { session: 'anon-77ab', reason: 'no_phone' })
     expect(texts((await campaignActivity(w.campaign)).lines)).toEqual([
       'Someone followed the link to your site · 13 Nov, 11:30',
-      '₦50 airtime for Phoenix user · ••77ab held — No phone number · 13 Nov, 11:05',
+      '₦50 airtime for Phoenix user · ••77ab Held — No phone number · 13 Nov, 11:05',
       'A friend of Phoenix user · ••77ab clicked through to your site · 13 Nov, 11:05',
       'Phoenix user · ••77ab shared via Facebook · 13 Nov, 11:04',
       'Someone opened the offer page · 13 Nov, 11:02',
@@ -334,10 +336,7 @@ describe('campaignActivity', () => {
     const params = { params: Promise.resolve({ code: shared.code }) }
     expect((await openLanding(req(''), params)).status).toBe(200)
     expect((await claimLanding(req('/claim', { method: 'POST' }), params)).status).toBe(200)
-    const form = new URLSearchParams({ phone: '0805 111 2222', name: 'Bayo' })
-    const left = await detailsLanding(
-      req('/details', { method: 'POST', body: form, headers: { 'content-type': 'application/x-www-form-urlencoded' } }), params,
-    )
+    const left = await detailsThroughOtp(detailsLanding, verifyLanding, shared.code, { phone: '0805 111 2222', name: 'Bayo' }, friend)
     expect(left.status).toBe(200)
     const own = await db.shareLink.findFirstOrThrow({ where: { sharerType: 'Consumer' } })
     await shareLanding(new Request(`http://localhost/o/${own.code}/share?via=whatsapp`), { params: Promise.resolve({ code: own.code }) })
@@ -348,7 +347,7 @@ describe('campaignActivity', () => {
     expect(words).toEqual([
       '+234 80• ••• 2222 shared via WhatsApp (friend of +234 80• ••• 4567)',
       '10 points for +234 80• ••• 4567',
-      '₦50 airtime for +234 80• ••• 4567 queued',
+      '₦50 airtime for +234 80• ••• 4567 Pending',
       'A friend of +234 80• ••• 4567 took claim code PHX-••••',
       'A friend of +234 80• ••• 4567 opened the offer',
       '+234 80• ••• 4567 shared via WhatsApp',
@@ -383,12 +382,12 @@ describe('workspaceSharers', () => {
     expect(more).toBe(false)
     expect(rows.map((r) => ({ campaign: r.campaign, who: r.who, friendOf: r.friendOf, via: r.via, opened: r.opened, claimed: r.claimed, rewards: r.rewards, total: r.total }))).toEqual([
       // Ada: her friend's claim (11:25) is the newest event of any sharer.
-      { campaign: 'Buy 2 get 1', who: '+234 80• ••• 4567', friendOf: null, via: 'WhatsApp', opened: 1, claimed: 1, rewards: '₦50 queued', total: 3 },
+      { campaign: 'Buy 2 get 1', who: '+234 80• ••• 4567', friendOf: null, via: 'WhatsApp', opened: 1, claimed: 1, rewards: '₦50 Pending', total: 3 },
       { campaign: 'Buy 2 get 1', who: '+234 80• ••• 2222', friendOf: '+234 80• ••• 4567', via: 'SMS', opened: 0, claimed: 0, rewards: null, total: 0 },
     ])
     // Ada's chain: her friend claimed (and what it earned), left a number and passed it on, and opened it first.
     expect(texts(rows[0].lines)).toEqual([
-      'A friend took claim code PHX-••••, ₦50 airtime queued · 13 Nov, 11:25',
+      'A friend took claim code PHX-••••, ₦50 airtime Pending · 13 Nov, 11:25',
       '+234 80• ••• 2222, a friend, got a link of their own and shared it via SMS · 13 Nov, 11:22',
       'A friend opened the offer · 13 Nov, 11:20',
     ])

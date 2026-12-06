@@ -24,6 +24,10 @@ export type LandingView = {
   myUrl?: string
   shareTargets?: ShareTargets
   error?: string
+  // The claim's OTP step: with a challenge id the Share section shows the code-entry form instead of
+  // the details form, and the lead names the number the code went to.
+  otpId?: string
+  otpPhone?: string
   // The console's preview (Prompt 7): the same page with a line saying nothing is recorded, and every control inert.
   preview?: boolean
 }
@@ -74,10 +78,23 @@ function detailsForm(v: LandingView) {
     `<form method="post" action="/o/${esc(v.code)}/details">`,
     v.error ? `<p class="error" role="alert">${esc(v.error)}</p>` : '',
     `<label for="name">${esc(L.nameLabel)}</label>`,
-    `<input id="name" name="name" autocomplete="name" maxlength="80"${inert(v)}>`,
+    `<input id="name" name="name" autocomplete="name" maxlength="80" required${inert(v)}>`,
     `<label for="phone">${esc(L.phoneLabel)}</label>`,
     `<input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="20" required${inert(v)}>`,
     `<button class="btn secondary"${inert(v)}>${esc(L.getLink)}</button></form>`,
+  ].join('')
+}
+
+// The code-entry step: the details form's shape, posting the challenge id and the code to /verify.
+function otpForm(v: LandingView) {
+  return [
+    `<p class="lead">${esc(L.otpLead(v.otpPhone ?? ''))}</p>`,
+    `<form method="post" action="/o/${esc(v.code)}/verify">`,
+    v.error ? `<p class="error" role="alert">${esc(v.error)}</p>` : '',
+    `<input type="hidden" name="challenge" value="${esc(v.otpId ?? '')}">`,
+    `<label for="otp">${esc(L.otpLabel)}</label>`,
+    `<input id="otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required${inert(v)}>`,
+    `<button class="btn secondary"${inert(v)}>${esc(L.otpVerify)}</button></form>`,
   ].join('')
 }
 
@@ -95,7 +112,12 @@ function yourLink(url: string, t: ShareTargets, preview?: boolean) {
 }
 
 function share(v: LandingView) {
-  const mine = v.state === 'shared' && v.myUrl && v.shareTargets ? yourLink(v.myUrl, v.shareTargets, v.preview) : detailsForm(v)
+  const mine =
+    v.state === 'shared' && v.myUrl && v.shareTargets
+      ? yourLink(v.myUrl, v.shareTargets, v.preview)
+      : v.otpId
+        ? otpForm(v)
+        : detailsForm(v)
   return `<section><h2>${esc(L.shareTitle)}</h2>${reward(v.rewardLabel)}${mine}</section>`
 }
 

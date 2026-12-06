@@ -109,8 +109,12 @@ test('the loop: sign up, approve, share from the wall, claim, and see it counted
     await friend.getByRole('button', { name: L.showCode }).click()
     // The friend's own claim code (spec 6.7), not the campaign's.
     await expect(friend.getByText(/PHX-[0-9A-Z]{4}/)).toBeVisible()
+    await friend.getByLabel(L.nameLabel).fill('Ada')
     await friend.getByLabel(L.phoneLabel).fill('0803 123 4567')
     await friend.getByRole('button', { name: L.getLink }).click()
+    // The code the SMS carried (pinned by OTP_TEST_CODE for the test server) confirms the number.
+    await friend.getByLabel(L.otpLabel).fill('246810')
+    await friend.getByRole('button', { name: L.otpVerify }).click()
     const mine = friend.getByRole('textbox', { name: L.copyLabel })
     await expect(mine).toHaveValue(/\/o\/[0-9A-Z]{8}$/)
     const myUrl = await mine.inputValue()

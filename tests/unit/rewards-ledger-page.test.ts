@@ -33,7 +33,7 @@ async function world(over: { budgetUsd?: number; rewardLocal?: number } = {}) {
   const link = await db.shareLink.create({ data: { campaignId: c.id, channelId: channel.id, code: 'abc1', depth: 1, sharerType: 'Channel', sharerSessionId: 'sess-abcd1234' } as never })
   let k = 0
   const payout = (
-    status: 'queued' | 'sent' | 'held' | 'rejected', amountCents: number, reason: string | null = null, at = new Date(), amountLocal = 50,
+    status: 'pending' | 'paid' | 'held' | 'rejected', amountCents: number, reason: string | null = null, at = new Date(), amountLocal = 50,
   ) =>
     db.rewardPayout.create({
       data: {
@@ -56,11 +56,11 @@ describe('/admin/rewards', () => {
   it('shows earned, sent, queued pct, low balance and points', async () => {
     await signIn(true)
     const { ws, c, payout } = await world()
-    await payout('sent', 30000)
-    await payout('queued', 10000)
+    await payout('paid', 30000)
+    await payout('pending', 10000)
     await payout('held', 10000, 'no_phone')
     await payout('rejected', 99900, 'cap')
-    await payout('sent', 70000, null, new Date('2020-01-01T00:00:00Z'))
+    await payout('paid', 70000, null, new Date('2020-01-01T00:00:00Z'))
     await db.pointsLedger.create({ data: { campaignId: c.id, points: 1500, sharerSessionId: 's' } })
     await db.aggregatorAccount.create({ data: { id: 'reloadly', balanceCents: 49999 } })
     void ws
@@ -68,7 +68,7 @@ describe('/admin/rewards', () => {
     expect(html).toContain('$500') // earned 50000
     expect(html).toContain('$300') // sent
     // Sent 60% (the card's fill), queued 20% (what the next run sends) and held 20% (waiting for Global) make the 100%.
-    expect(html).toContain('20.0% still queued · 20.0% held')
+    expect(html).toContain('20.0% still pending · 20.0% held')
     expect(html).toContain('top up soon')
     expect(html).toContain('1.5k')
     expect(html).toContain('10 per successful share')
@@ -77,13 +77,13 @@ describe('/admin/rewards', () => {
   it('estimates days of balance at or above $500', async () => {
     await signIn(true)
     const { payout } = await world()
-    await payout('sent', 30000)
+    await payout('paid', 30000)
     await db.aggregatorAccount.create({ data: { id: 'reloadly', balanceCents: 100000 } })
     // 100000 / (30000 / 30) = 100
     const html = await render()
     expect(html).toContain('about 100 days at current rate')
     // Nothing held: the prototype's sentence alone.
-    expect(html).toContain('0.0% still queued<')
+    expect(html).toContain('0.0% still pending<')
     expect(html).not.toContain(' held<')
     // A long runway is grouped like every other count: 2,000,000 / 1,000 = 2,000.
     await db.aggregatorAccount.update({ where: { id: 'reloadly' }, data: { balanceCents: 2_000_000 } })
@@ -93,7 +93,7 @@ describe('/admin/rewards', () => {
   it('lists campaigns with Paid / Open', async () => {
     await signIn(true)
     const { payout } = await world()
-    await payout('sent', 1000)
+    await payout('paid', 1000)
     const html = await render()
     expect(html).toContain('Buy 2 get 1')
     expect(html).toContain('Kola Bright')
@@ -138,7 +138,7 @@ describe('/admin/rewards', () => {
     await signIn(true)
     const { payout } = await world({ rewardLocal: 90000 })
     await payout('held', 5807, 'no_phone', new Date(), 90000)
-    await payout('sent', 3, null, new Date(), 50)
+    await payout('paid', 3, null, new Date(), 50)
     const html = await render()
     // By campaign: per share in whole local units with a thousands separator; owed to the cent (₦50 is 3 cents).
     expect(html).toContain('₦90,000')
@@ -158,7 +158,7 @@ describe('/admin/rewards', () => {
     expect(html).toContain('Phoenix user · ••1234')
     expect(html).toContain('Release')
     expect(await releasePayoutAction(a.id)).toEqual({ toast: 'Reward released' })
-    expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: a.id } })).status).toBe('queued')
+    expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: a.id } })).status).toBe('pending')
     const b = await payout('held', 500, 'phone_reuse')
     expect(await rejectPayoutAction(b.id)).toEqual({ toast: 'Reward rejected' })
     expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('rejected')
@@ -216,13 +216,13 @@ describe('/admin/rewards', () => {
     expect(await releasePayoutAction(b.id)).toEqual({ toast: 'Reward released' })
     expect(await rejectPayoutAction(b.id)).toEqual({ error: 'That reward was already handled.' })
     expect(await releasePayoutAction(b.id)).toEqual({ error: 'That reward was already handled.' })
-    expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('queued')
+    expect((await db.rewardPayout.findUniqueOrThrow({ where: { id: b.id } })).status).toBe('pending')
   })
 
   it('shows Paid when every reward line of a campaign is on a paid invoice', async () => {
     await signIn(true)
     const { ws, c, payout } = await world()
-    await payout('sent', 1000)
+    await payout('paid', 1000)
     const invoice = await db.invoice.create({
       data: { workspaceId: ws.id, number: 'INV-1', period: new Date('2026-11-15T12:00:00Z'), amountCents: 1000, fxPerUsd: 1500, country: 'NG', status: 'paid', issuedAt: new Date(), dueAt: new Date(), paidAt: new Date() },
     })

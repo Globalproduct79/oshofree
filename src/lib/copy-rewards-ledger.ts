@@ -8,9 +8,9 @@ export const REWARDS_LEDGER = {
   kpi: {
     earnedTitle: 'Rewards earned',
     earnedSub: 'all campaigns, this month',
-    sentTitle: 'Sent via aggregator',
-    // Controller (Prompt 4): with anything held, its share is named too, so sent, queued and held make the whole.
-    sentSub: (queued: string, held: string | null) => `${queued} still queued${held ? ` · ${held} held` : ''}`,
+    sentTitle: 'Paid via aggregator',
+    // Controller (Prompt 4): with anything held, its share is named too, so paid, pending and held make the whole.
+    sentSub: (pending: string, held: string | null) => `${pending} still pending${held ? ` · ${held} held` : ''}`,
     balanceTitle: 'Aggregator balance',
     balanceLow: 'top up soon',
     balanceDays: (n: number) => `about ${num(n)} days at current rate`,

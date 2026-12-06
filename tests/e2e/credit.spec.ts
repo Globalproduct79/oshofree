@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 import { ADVERTISERS } from '@/lib/copy-advertisers'
 import { CAMPAIGN } from '@/lib/copy-campaign'
 import { STATUS_LABEL } from '@/lib/copy-components'
-import { DEMO } from '@/lib/copy-demo'
 import { HOME } from '@/lib/copy-home'
 import { MONEY } from '@/lib/copy-money'
 import { NOTIFY } from '@/lib/copy-notifications'
@@ -67,14 +66,6 @@ async function openBuy2(page: Page) {
   await homeCard(page, BUY2.headline).click()
   await expect(page.getByRole('heading', { name: BUY2.headline })).toBeVisible()
 }
-
-test("F4: Global lowers Kola Bright's limit to $100 and runs the daily job", async () => {
-  await setLimit(KOLA, 100)
-
-  await admin.goto('/admin/review')
-  await admin.getByRole('button', { name: DEMO.runDaily }).click()
-  await expectToast(admin, DEMO.ranDaily)
-})
 
 test('F4: Tunde sees it paused, is told why, and cannot resume over the limit', async () => {
   await tunde.goto('/app')

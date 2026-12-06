@@ -1,17 +1,14 @@
 import Link from 'next/link'
-import { SimulateDayButton } from '@/components/demo/SimulateDayButton'
 import { Box, DataTable, EstimatePanel, HBarList, MetricCard, Steps, TokenChip } from '@/components/og'
 import { PageHead } from '@/components/shell/PageHead'
 import { SharerList } from '@/components/sharing/SharerList'
 import { sharersWanted, workspaceSharers } from '@/lib/activity'
 import { SHARING } from '@/lib/copy-sharing'
 import { db } from '@/lib/db'
-import { demoControlsOn } from '@/lib/demo/controls'
 import { fmt, pct, usd } from '@/lib/format'
 import { MARKETS } from '@/lib/markets'
 import { can, requireMember } from '@/lib/permissions'
 import { pointsIssued, workspaceSharing } from '@/lib/reports'
-import { simulateDayAction } from '../campaigns/actions'
 
 const S = SHARING
 
@@ -72,7 +69,7 @@ export default async function SharingPage({ searchParams }: { searchParams?: Pro
         crumb={[{ label: ws.name }, { label: S.growth }, { label: S.crumb }]}
         title={S.title}
         lead={S.lead}
-        actions={demoControlsOn(user.isGlobalAdmin) && <SimulateDayButton action={simulateDayAction} />}
+        actions={null}
       />
       <div className="mgrid m4">
         <MetricCard title={S.kpi.shares.title} value={fmt(s.shares)} sub={S.kpi.shares.sub(s.campaigns)} fill={100} />

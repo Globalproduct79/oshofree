@@ -56,7 +56,7 @@ export const ACTIVITY = {
     copy: 'a copied link',
     other: 'another app',
   } satisfies Record<ShareVia, string>,
-  status: { queued: 'queued', sent: 'sent', held: 'held', blocked: 'blocked', rejected: 'rejected' } satisfies Record<PayoutStatus, string>,
+  status: { pending: 'Pending', paid: 'Paid', held: 'Held', blocked: 'Blocked', rejected: 'Rejected' } satisfies Record<PayoutStatus, string>,
   // The same words Global's Rewards ledger uses, so a held line reads the same on both pages.
   reasons: REWARDS_LEDGER.reasons,
 } as const

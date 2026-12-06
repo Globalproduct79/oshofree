@@ -1,4 +1,5 @@
 import type { HomeFilter } from '@/lib/campaign-filters'
+import { STATUS_LABEL } from '@/lib/copy-components'
 
 // The Campaigns home's words (ADV §1, spec §6.8), verbatim. The hero's stat labels and the dashed
 // tile print themselves (COMPONENTS in copy-components.ts); the pace notes are PACE in copy-campaign.ts.
@@ -10,15 +11,16 @@ export const HOME = {
   title: (greeting: string, firstName: string) => (firstName ? `${greeting}, ${firstName}` : greeting),
   lead: 'Everything this workspace is running on Phoenix. The one that matters most is at the top.',
   newCampaign: '+ New campaign',
-  // Scheduled and Rejected show only when the workspace has such campaigns (spec §6.8).
+  // Scheduled and Rejected show only when the workspace has such campaigns (spec §6.8). A status
+  // pill says exactly what the status badge says: both read STATUS_LABEL (copy-components.ts).
   pills: {
     all: 'All',
-    live: 'Live',
-    review: 'In review',
-    paused: 'Paused',
-    ended: 'Ended',
-    scheduled: 'Scheduled',
-    rejected: 'Rejected',
+    live: STATUS_LABEL.live,
+    review: STATUS_LABEL.review,
+    paused: STATUS_LABEL.paused,
+    ended: STATUS_LABEL.ended,
+    scheduled: STATUS_LABEL.scheduled,
+    rejected: STATUS_LABEL.rejected,
   } satisfies Record<HomeFilter, string>,
   // The section header under All; any other filter is headed by its pill's label.
   allCampaigns: 'All campaigns',

@@ -2,6 +2,10 @@ import Link from 'next/link'
 import type { ComponentProps } from 'react'
 import { tokens } from '@/lib/tokens'
 
+// The button hierarchy, complete (GLB §6.5). `primary` (orange fill) is the one main call to action
+// on a page; `dark` (near-black fill) is the secondary action beside it (Back, Close); `ghost`
+// (transparent) is any tertiary action; `default` is the unstyled fallback and is not for new work.
+// Do not add a variant without updating this comment — four is the whole set.
 export type ButtonVariant = 'primary' | 'dark' | 'ghost' | 'default'
 export type ButtonSize = 's' | 'lg'
 type Look = { variant?: ButtonVariant; size?: ButtonSize; danger?: boolean }
