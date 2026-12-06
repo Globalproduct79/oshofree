@@ -173,7 +173,14 @@ export async function audienceRows(
   const counts = Object.fromEntries(SEGMENTS.map((s) => [s, rows.filter(inSegment[s]).length])) as Record<AudienceSegment, number>
   const shown = rows
     .filter(inSegment[opts.segment])
-    .sort((a, b) => (b.lastActiveAt?.getTime() ?? 0) - (a.lastActiveAt?.getTime() ?? 0) || a.consumerId.localeCompare(b.consumerId))
+    // The people who caused claims lead, then the active sharers, then the most recently seen; nulls last.
+    .sort(
+      (a, b) =>
+        b.claimsCaused - a.claimsCaused ||
+        b.shares - a.shares ||
+        (b.lastActiveAt?.getTime() ?? 0) - (a.lastActiveAt?.getTime() ?? 0) ||
+        a.consumerId.localeCompare(b.consumerId),
+    )
     .slice(0, Math.max(0, opts.limit))
     .map(({ repeat: _repeat, ...r }): AudienceRow => r)
   return { rows: shown, counts }

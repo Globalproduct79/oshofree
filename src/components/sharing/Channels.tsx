@@ -16,7 +16,12 @@ export function Channels({ rows }: { rows: readonly ChannelRow[] }) {
           rows={rows.map((r) => ({
             label: r.via,
             value: r.shares > 0 ? r.claims / r.shares : 0,
-            display: `${fmt(r.shares)} ${C.shares} · ${fmt(r.claims)} ${C.claims} · ${pct(r.claims, r.shares)}`,
+            display: (
+              <span style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', whiteSpace: 'nowrap', lineHeight: 1.25 }}>
+                <b>{pct(r.claims, r.shares)}</b>
+                <small style={{ fontWeight: 400, color: 'var(--ink3)' }}>{`${fmt(r.shares)} ${C.shares} · ${fmt(r.claims)} ${C.claims}`}</small>
+              </span>
+            ),
           }))}
         />
       ) : (

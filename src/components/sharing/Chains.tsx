@@ -10,12 +10,12 @@ export function Chains({ chains }: { chains: readonly Chain[] }) {
   return (
     <Box title={C.title} sub={C.sub}>
       {chains.length ? (
-        <div className="shr">
+        <div>
           {chains.map((c, i) => (
-            <div key={i} className="row">
+            <div key={i} className="lead">
               <span className="ph">{c.sharer.named ? c.sharer.phoneMasked : C.anon(c.sharer.phoneMasked)}</span>
-              <small className="of">{c.campaignName}</small>
-              <span className="v">{`${fmt(c.friendsBrought)} ${C.friends} · ${fmt(c.claimsCaused)} ${C.claims} · ${usd(c.rewardCents)}`}</span>
+              <small style={{ color: 'var(--ink3)' }}>{c.campaignName}</small>
+              <span className="v" style={{ whiteSpace: 'nowrap' }}>{`${fmt(c.friendsBrought)} ${C.friends} · ${fmt(c.claimsCaused)} ${C.claims} · ${usd(c.rewardCents)}`}</span>
             </div>
           ))}
         </div>

@@ -92,6 +92,7 @@ describe('Sharing page', () => {
     expect(t).toContain('···4567 Buy 2 get 1')
     expect(t).toContain('Buy 2 get 1 Kola Bright · Nigeria 5 4 2 0.40 $60')
     expect(t).toContain('August multipack Kola Bright · Kenya 1 2 1 0.20 $40')
+    expect(markup).not.toMatch(/8031234567/)
     for (const c of [live, ended]) expect(markup).toContain(`data-href="/app/campaigns/${c.id}"`)
     // Section order: head, hero, loop, chains, channels | audience, by campaign.
     const at = ['Your network', 'The loop', 'Chains', 'Channels that convert', 'Your audience', 'By campaign'].map((h) => t.indexOf(h))

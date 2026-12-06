@@ -99,6 +99,12 @@ describe('audienceRows', () => {
     expect(claimerRow).toMatchObject({ shares: 0, friendsBrought: 0, claimsCaused: 0 })
   })
 
+  it('leads with the people who caused claims, then sharers, then the rest', async () => {
+    const { t } = await seedAudience()
+    const { rows } = await audienceRows(t.ws.id, { segment: 'all', limit: 30 })
+    expect(rows.map((r) => r.phoneMasked)).toEqual(['···1001', '···1003', '···1002'])
+  })
+
   it('limits the rows but not the counts', async () => {
     const { t } = await seedAudience()
     const r = await audienceRows(t.ws.id, { segment: 'all', limit: 2 })
