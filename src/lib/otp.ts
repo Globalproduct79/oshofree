@@ -14,9 +14,16 @@ const RESEND_WAIT_MS = 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 // SMS pumping guards: one number gets at most this many codes a day, and the whole platform this
 // many (OTP_DAILY_CAP overrides), so a pump against numbers an attacker collects on cannot run up
-// the SMS bill unbounded.
+// the SMS bill unbounded. The platform cap is a cost circuit-breaker, deliberately hard: hitting it
+// means an attack or a day worth an operator's look, and the operator raises OTP_DAILY_CAP. The
+// check is approximate — only the phone, not the platform, is under the advisory lock, so racing
+// sends for different numbers can overshoot the cap by at most the momentary concurrency, which a
+// cost breaker tolerates; serialising every send on one global lock would cost more than it saves.
+// An unparsable OTP_DAILY_CAP falls back to the default instead of (as `today >= NaN` would)
+// silently switching the breaker off.
 const MAX_PER_PHONE_PER_DAY = 8
-const GLOBAL_DAILY_CAP = Number(process.env.OTP_DAILY_CAP ?? 10_000)
+const capEnv = Number(process.env.OTP_DAILY_CAP)
+const GLOBAL_DAILY_CAP = Number.isFinite(capEnv) && capEnv > 0 ? capEnv : 10_000
 
 export type CreateChallenge = { ok: true; id: string } | { ok: false; error: 'THROTTLED' }
 export type VerifyChallenge =
