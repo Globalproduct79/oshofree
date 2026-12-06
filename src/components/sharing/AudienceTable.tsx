@@ -67,8 +67,18 @@ export function AudienceTable({
 }) {
   const at = { segment, q, campaignId }
   return (
-    // Action seam: push lands here (design doc 6 Dec 2026); no dead controls until it does.
-    <Box title={A.title} actions={null}>
+    // The action seam's first occupant: the filtered audience leaves as a CSV, for the roles that may
+    // take the numbers out. Push lands beside it later (design doc 6 Dec 2026); still no dead controls.
+    <Box
+      title={A.title}
+      actions={
+        reveal ? (
+          <LinkButton href={`/app/sharing/export${href(at)}`} variant="ghost" size="s">
+            {A.export}
+          </LinkButton>
+        ) : null
+      }
+    >
       {campaigns.length > 1 && (
         <div className="pills">
           <Link href={href({ ...at, campaignId: '' })} className="pill" aria-pressed={campaignId === ''}>

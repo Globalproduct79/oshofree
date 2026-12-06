@@ -67,6 +67,11 @@ export const SHARING = {
     head: ['Person', 'Campaigns', 'Shares', 'Friends', 'Claims', 'Rewards', 'Last active'],
     empty: 'No named people yet. The audience grows as consumers claim and share.',
     noMatch: 'No numbers match that search.',
+    export: 'Export CSV',
+    csv: {
+      file: 'audience',
+      head: ['Phone', 'Campaigns', 'Shares', 'Friends brought', 'Claims caused', 'Rewards pending', 'Rewards paid', 'Rewards held', 'Rewards blocked', 'Last active'],
+    },
     search: 'Search by phone number',
     allCampaigns: 'All campaigns',
     more: 'Show more',
