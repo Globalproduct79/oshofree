@@ -354,3 +354,41 @@ select.sel{height:34px;padding:0 32px 0 10px;border:1px solid var(--line);border
 .aud .find input{flex:1;min-width:0;border:0;background:transparent;outline:0;font-size:14px;color:var(--ink)}
 .aud .find input::placeholder{color:var(--ink3)}
 .aud .find:focus-within{border-color:var(--phx)}
+/* The audience's one-line filter bar: dropdown filters left, the search in the middle, rows-per-page right. */
+.aud .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.aud .bar .find{margin:0;flex:1;min-width:220px;max-width:360px}
+.aud .bar .pop.right{margin-left:auto}
+.aud .bar .pill{cursor:pointer;background:#fff}
+.aud .bar .pill svg{color:var(--ink3)}
+.notif.menu{left:0;right:auto;width:240px}
+.pop.right .notif.menu{left:auto;right:0}
+.notif.menu .row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:0;font-size:13px;font-weight:500;color:var(--ink);padding:9px 12px;border-radius:9px;cursor:pointer}
+.notif.menu .row:hover{background:var(--bg)}
+.notif.menu .row .tick{flex:none;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:var(--phx)}
+.notif.menu .row i{margin-left:auto;font-style:normal;color:var(--ink3);font-size:11px}
+.notif.menu .row.clear{color:var(--ink3);border-top:1px solid var(--line2);border-radius:0 0 9px 9px;margin-top:4px}
+/* Numbered pages under the audience table. */
+.pager{display:flex;gap:6px;align-items:center;justify-content:center;margin-top:14px}
+.pager .pg{display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:32px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink2);font-size:13px;font-weight:600}
+.pager .pg:hover{background:var(--bg)}
+.pager .pg[aria-current=page]{background:var(--phx);border-color:var(--phx);color:#fff}
+.pager .pg.gap{border:0;background:transparent;color:var(--ink3);pointer-events:none}
+/* The right-hand drawer: a scrim and a panel; the server renders its content, the URL carries its state. */
+.dwrap{position:fixed;inset:0;z-index:40}
+.scrim{position:absolute;inset:0;background:rgba(20,23,29,.35)}
+.drawer{position:absolute;top:0;right:0;bottom:0;width:min(640px,92vw);background:var(--bg);box-shadow:-18px 0 50px rgba(20,23,29,.18);display:flex;flex-direction:column;animation:drawer-in .16s ease-out}
+@keyframes drawer-in{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}
+.dhead{display:flex;align-items:center;gap:10px;padding:16px 22px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.dhead b{font-size:16px;letter-spacing:-.01em}
+.dclose{margin-left:auto;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:9px;color:var(--ink2)}
+.dclose:hover{background:var(--bg)}
+.dbody{padding:18px 22px 40px;overflow-y:auto}
+/* The person story's head: who they are and four quick facts. */
+.pshead{margin:0 0 14px}
+.pshead .psnum{display:block;font-size:20px;letter-spacing:-.02em;line-height:1.2}
+.pshead small{color:var(--ink3)}
+.psgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.psfact{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.psfact small{display:block;color:var(--ink3);font-size:11px}
+.psfact b{font-size:18px;letter-spacing:-.02em}
+@media(max-width:980px){.psgrid{grid-template-columns:1fr 1fr}}

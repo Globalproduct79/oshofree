@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+vi.mock('next/navigation', async (o) => ({ ...(await o<typeof import('next/navigation')>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/app/sharing' }))
 import { AudienceTable } from '@/components/sharing/AudienceTable'
 import { Channels } from '@/components/sharing/Channels'
 import { Chains } from '@/components/sharing/Chains'
@@ -62,35 +63,39 @@ describe('Channels', () => {
 })
 
 describe('AudienceTable', () => {
-  const row = (rewards: AudienceRow['rewards']): AudienceRow => ({ consumerId: 'c1', phone: '+2348021234521', phoneMasked: '···4521', campaigns: 2, shares: 5, friendsBrought: 3, claimsCaused: 1, rewards, lastActiveAt: new Date('2026-12-01T10:00:00Z') })
+  const row = (rewards: AudienceRow['rewards']): AudienceRow => ({ consumerId: 'c1', name: null, phone: '+2348021234521', phoneMasked: '···4521', campaigns: 2, shares: 5, friendsBrought: 3, claimsCaused: 1, rewards, lastActiveAt: new Date('2026-12-01T10:00:00Z') })
   const none = { pending: 0, paid: 0, held: 0, blocked: 0 }
   const counts = { all: 40, sharers: 20, converters: 10, repeat: 5 }
 
-  it('pills carry counts and the active segment', () => {
-    const m = renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="converters" shown={30} />)
+  it('the toolbar carries the segment and its count, and rows end in View', () => {
+    const m = renderToStaticMarkup(<AudienceTable reveal q="" selected={[]} per={20} campaigns={[{ id: 'a', name: 'Eid Data' }, { id: 'b', name: 'Promo' }]} rows={[row(none)]} counts={counts} segment="converters" page={1} pages={2} />)
     expect(m).toContain('Your audience')
-    for (const t of ['All', 'Sharers', 'Converters', 'Repeat sharers']) expect(m).toContain(t)
-    expect(m).toMatch(/href="\?segment=converters"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?segment=converters"/)
-    expect(m).toMatch(/aria-pressed="false"/)
-    expect(m).toContain('<i>40</i>')
-    expect(m).toContain('<i>5</i>')
+    // The segment dropdown button names the active segment with its count; a filter is marked pressed.
+    expect(m).toContain('Converters')
+    expect(m).toContain('<i>10</i>')
+    expect(m).toMatch(/aria-pressed="true"/)
+    expect(m).toContain('All campaigns')
+    expect(m).toContain('20 per page')
     expect(m).toContain('+2348021234521')
     expect(m).toContain('1 Dec')
-    expect(renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[]} counts={counts} segment="all" shown={30} />)).toContain('No named people yet. The audience grows as consumers claim and share.')
+    // The row's action is a View button to the person page, not a link on the number.
+    expect(m).toMatch(/href="\?[^"]*person=c1"[^>]*>View|View[\s\S]{0,40}person=c1/)
+    expect(m).not.toMatch(/<a [^>]*>\+2348021234521/)
+    expect(renderToStaticMarkup(<AudienceTable reveal q="" selected={[]} per={20} campaigns={[]} rows={[]} counts={counts} segment="all" page={1} pages={1} />)).toContain('No named people yet. The audience grows as consumers claim and share.')
   })
 
   it('rewards cell shows counts by status and an em dash when empty', () => {
-    const m = renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[row({ pending: 1, paid: 4, held: 0, blocked: 2 })]} counts={counts} segment="all" shown={30} />)
+    const m = renderToStaticMarkup(<AudienceTable reveal q="" selected={[]} per={20} campaigns={[]} rows={[row({ pending: 1, paid: 4, held: 0, blocked: 2 })]} counts={counts} segment="all" page={1} pages={1} />)
     expect(m).toContain('4 paid')
     expect(m).toContain('2 blocked')
     expect(m).not.toContain('1 pending')
     expect(m.indexOf('4 paid')).toBeLessThan(m.indexOf('2 blocked'))
-    expect(renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="all" shown={30} />)).toMatch(/<td[^>]*>—<\/td>/)
+    expect(renderToStaticMarkup(<AudienceTable reveal q="" selected={[]} per={20} campaigns={[]} rows={[row(none)]} counts={counts} segment="all" page={1} pages={1} />)).toMatch(/<td[^>]*>—<\/td>/)
   })
 
 
   it('a Viewer sees masked numbers and no search', () => {
-    const m = renderToStaticMarkup(<AudienceTable reveal={false} q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="all" shown={30} />)
+    const m = renderToStaticMarkup(<AudienceTable reveal={false} q="" selected={[]} per={20} campaigns={[]} rows={[row(none)]} counts={counts} segment="all" page={1} pages={1} />)
     expect(m).toContain('···4521')
     expect(m).not.toContain('+2348021234521')
     expect(m).not.toContain('Search by phone number')
@@ -99,10 +104,11 @@ describe('AudienceTable', () => {
     expect(c).not.toContain('+2348101114521')
   })
 
-  it('Show more keeps the segment and disappears at the end', () => {
-    const m = renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={counts} segment="sharers" shown={30} />)
-    expect(m).toContain('Show more')
-    expect(m).toContain('href="?segment=sharers&amp;people=60"')
-    expect(renderToStaticMarkup(<AudienceTable reveal q="" campaignId="" campaigns={[]} rows={[row(none)]} counts={{ ...counts, sharers: 1 }} segment="sharers" shown={30} />)).not.toContain('Show more')
+  it('the pager numbers the pages, keeps the filters, and hides itself for one page', () => {
+    const m = renderToStaticMarkup(<AudienceTable reveal q="" selected={['a']} per={50} campaigns={[]} rows={[row(none)]} counts={counts} segment="sharers" page={2} pages={4} />)
+    expect(m).toContain('href="?segment=sharers&amp;c=a&amp;per=50"')
+    expect(m).toContain('href="?segment=sharers&amp;c=a&amp;per=50&amp;page=3"')
+    expect(m).toMatch(/aria-current="page"[^>]*>2|>2<[^<]*aria-current/)
+    expect(renderToStaticMarkup(<AudienceTable reveal q="" selected={[]} per={20} campaigns={[]} rows={[row(none)]} counts={{ ...counts, sharers: 1 }} segment="sharers" page={1} pages={1} />)).not.toContain('class="pager"')
   })
 })

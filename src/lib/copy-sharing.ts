@@ -64,10 +64,19 @@ export const SHARING = {
   audience: {
     title: 'Your audience',
     tabs: { all: 'All', sharers: 'Sharers', converters: 'Converters', repeat: 'Repeat sharers' },
-    head: ['Person', 'Campaigns', 'Shares', 'Friends', 'Claims', 'Rewards', 'Last active'],
+    head: ['Person', 'Campaigns', 'Shares', 'Friends', 'Claims', 'Rewards', 'Last active', ''],
+    view: 'View',
+    pager: { label: 'Pages', prev: 'Previous page', next: 'Next page' },
+    filters: {
+      campaignsTitle: 'Campaigns',
+      campaigns: (n: number) => `${n} ${n === 1 ? 'campaign' : 'campaigns'}`,
+      segmentTitle: 'Show',
+      per: (n: number) => `${n} per page`,
+      clear: 'Clear',
+    },
     empty: 'No named people yet. The audience grows as consumers claim and share.',
     noMatch: 'No numbers match that search.',
-    export: 'Export CSV',
+    export: 'Download',
     csv: {
       file: 'audience',
       head: ['Phone', 'Campaigns', 'Shares', 'Friends brought', 'Claims caused', 'Rewards pending', 'Rewards paid', 'Rewards held', 'Rewards blocked', 'Last active'],

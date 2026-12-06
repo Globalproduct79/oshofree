@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
 import { db } from '@/lib/db'
-import { audienceRows, audienceSegment, channelConversion, networkSummary, peopleWanted, topChains } from '@/lib/sharer-network'
+import { audienceRows, audienceSegment, channelConversion, networkSummary, peopleWanted, perWanted, topChains } from '@/lib/sharer-network'
 
 let seq = 0
 const next = () => ++seq
@@ -117,9 +117,9 @@ describe('audienceRows', () => {
     // A one-digit search is too short to mean anything and filters nothing.
     expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, q: '1' })).counts.all).toBe(3)
     // A campaign the workspace does not have scopes to nobody; the real campaign scopes to its own people.
-    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignId: 'nope' })).counts.all).toBe(0)
+    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignIds: ['nope'] })).counts.all).toBe(0)
     const a = await db.campaign.findFirstOrThrow({ where: { workspaceId: t.ws.id, name: 'A' } })
-    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignId: a.id })).counts.all).toBe(3)
+    expect((await audienceRows(t.ws.id, { segment: 'all', limit: 30, campaignIds: [a.id] })).counts.all).toBe(3)
   })
 
   it('limits the rows but not the counts', async () => {
@@ -181,9 +181,12 @@ describe('audienceSegment and peopleWanted', () => {
     expect(audienceSegment('nope')).toBe('all')
     expect(audienceSegment(undefined)).toBe('all')
     expect(audienceSegment('repeat')).toBe('repeat')
-    expect(peopleWanted('-5')).toBe(30)
-    expect(peopleWanted(undefined)).toBe(30)
-    expect(peopleWanted('31')).toBe(60)
+    expect(peopleWanted('-5')).toBe(20)
+    expect(peopleWanted(undefined)).toBe(20)
+    expect(peopleWanted('31')).toBe(40)
     expect(peopleWanted(['60'])).toBe(60)
+    expect(peopleWanted('31', 50)).toBe(50)
+    expect(perWanted('50')).toBe(50)
+    expect(perWanted('37')).toBe(20)
   })
 })

@@ -12,7 +12,11 @@ import { fmt, usd } from '@/lib/format'
 import { MARKETS } from '@/lib/markets'
 import { can, requireMember } from '@/lib/permissions'
 import { workspaceSharing } from '@/lib/reports'
-import { audienceRows, audienceSegment, channelConversion, networkSummary, peopleWanted, topChains } from '@/lib/sharer-network'
+import { audienceQuery, pageWanted } from '@/lib/audience-params'
+import { Drawer } from '@/components/og'
+import { PersonStory } from '@/components/sharing/PersonStory'
+import { MAX_SHARERS, workspaceSharers } from '@/lib/activity'
+import { audienceRows, audienceSegment, channelConversion, networkSummary, perWanted, topChains } from '@/lib/sharer-network'
 
 const S = SHARING
 
@@ -26,27 +30,34 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) 
 export default async function SharingPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ segment?: string | string[]; people?: string | string[]; q?: string | string[]; c?: string | string[] }>
+  searchParams?: Promise<{ segment?: string | string[]; page?: string | string[]; q?: string | string[]; c?: string | string[]; per?: string | string[]; person?: string | string[] }>
 }) {
   const search = (await searchParams) ?? {}
   const { workspace: ws, role } = await requireMember('view')
   const segment = audienceSegment(one(search.segment))
-  const shown = peopleWanted(search.people)
+  const per = perWanted(search.per)
+  const pageNo = pageWanted(search.page)
   // Full numbers are for the roles that act on campaigns (Owner, Manager, Global); a Viewer reads the
   // page with masked numbers and no number search (security review, 6 Dec 2026).
   const reveal = can(role, 'campaigns')
   const q = reveal ? one(search.q).trim().slice(0, 40) : ''
-  const campaignId = one(search.c)
   const s = await workspaceSharing(ws.id)
-  // Only campaigns this workspace really has can scope the audience; a pasted ?c= from elsewhere falls back to all.
-  const scope = s.byCampaign.some((c) => c.id === campaignId) ? campaignId : ''
-  const [network, audience, chains, channels, wentLive] = await Promise.all([
+  // ?c= multi-selects campaigns (comma-separated); only this workspace's own survive the parse.
+  const own = new Set(s.byCampaign.map((c) => c.id))
+  const selected = one(search.c).split(',').filter((id) => own.has(id))
+  const personId = one(search.person)
+  const [network, audience, chains, channels, wentLive, person] = await Promise.all([
     networkSummary(ws.id),
-    audienceRows(ws.id, { segment, limit: shown, q, campaignId: scope }),
+    audienceRows(ws.id, { segment, limit: per, page: pageNo, q, campaignIds: selected }),
     topChains(ws.id),
     channelConversion(ws.id),
     db.campaign.count({ where: { workspaceId: ws.id, status: { in: ['live', 'paused', 'ended'] } } }),
+    personId
+      ? db.consumer.findFirst({ where: { id: personId, shareLinks: { some: { campaign: { workspaceId: ws.id } } } } })
+      : null,
   ])
+  const personRows = person ? (await workspaceSharers(ws.id, { sharer: `c:${person.id}`, limit: MAX_SHARERS })).rows : []
+  const closeHref = audienceQuery({ segment, q, selected, per, page: audience.page })
 
   const rows = s.byCampaign.map((c) => [
     <>
@@ -94,9 +105,11 @@ export default async function SharingPage({
           rows={audience.rows}
           counts={audience.counts}
           segment={segment}
-          shown={shown}
+          page={audience.page}
+          pages={audience.pages}
           q={q}
-          campaignId={scope}
+          selected={selected}
+          per={per}
           campaigns={s.byCampaign.map(({ id, name }) => ({ id, name }))}
           reveal={reveal}
         />
@@ -110,6 +123,11 @@ export default async function SharingPage({
           <Channels rows={channels} />
         </div>
       </div>
+      {person && (
+        <Drawer title={SHARING.person.crumb} closeHref={closeHref === '?' ? '/app/sharing' : closeHref}>
+          <PersonStory consumer={person} rows={personRows} reveal={reveal} />
+        </Drawer>
+      )}
     </>
   )
 }

@@ -7,6 +7,7 @@ export { CampaignCard, type CardModel } from './CampaignCard'
 export { CreativeMedia } from './CreativeMedia'
 export { CreativePicker, type PickerMedia, type PickerStatus } from './CreativePicker'
 export { DataTable } from './DataTable'
+export { Drawer } from './Drawer'
 
 export { EmptyState } from './EmptyState'
 export { EstimatePanel } from './EstimatePanel'

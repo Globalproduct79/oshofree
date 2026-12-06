@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import { Prisma, type ShareVia } from '@prisma/client'
+import { PAGE_SIZES, type AudienceSegment, type PageSize } from '@/lib/audience-params'
 import { db } from '@/lib/db'
 import { MAX_SHARERS, PAGE } from '@/lib/activity'
 import { localMidnight, ymd } from '@/lib/campaign-schema'
@@ -16,11 +17,12 @@ export type NetworkSummary = {
   weekly: number[]
   pointsIssued: number
 }
-export type AudienceSegment = 'all' | 'sharers' | 'converters' | 'repeat'
 export type AudienceRow = {
   consumerId: string
-  // The full number: the brand pays for named, verified reach, so its own audience is never masked to it
-  // (ruled 6 Dec 2026 — the mask stays only where no number exists, an anonymous Phoenix session).
+  // The person as the brand knows them so far: the name when they gave one, and the full number — the
+  // brand pays for named, verified reach, so its own audience is never masked to it (ruled 6 Dec 2026;
+  // the mask stays only where no number exists, an anonymous Phoenix session).
+  name: string | null
   phone: string
   phoneMasked: string
   campaigns: number
@@ -39,6 +41,8 @@ export type Chain = {
 }
 export type ChannelRow = { via: string; shares: number; claims: number }
 
+export { PAGE_SIZES, type AudienceSegment, type PageSize } from '@/lib/audience-params'
+
 const WEEKS = 8
 const DAY = 86_400_000
 const SEGMENTS: AudienceSegment[] = ['all', 'sharers', 'converters', 'repeat']
@@ -51,10 +55,17 @@ export const audienceSegment = (v: unknown): AudienceSegment =>
   SEGMENTS.includes(v as AudienceSegment) ? (v as AudienceSegment) : 'all'
 
 // Show more asks for one more page of people each time, like sharersWanted: a whole number of pages, at least one.
-export function peopleWanted(v: string | string[] | undefined): number {
+
+export function perWanted(v: string | string[] | undefined): PageSize {
   const n = Number(Array.isArray(v) ? v[0] : v)
-  if (!Number.isFinite(n) || n < PAGE) return PAGE
-  return Math.min(MAX_SHARERS, Math.ceil(n / PAGE) * PAGE)
+  return (PAGE_SIZES as readonly number[]).includes(n) ? (n as PageSize) : 20
+}
+
+// How many rows show: `people` (Show more) rounded to whole pages of `per`, else one page.
+export function peopleWanted(v: string | string[] | undefined, per: PageSize = 20): number {
+  const n = Number(Array.isArray(v) ? v[0] : v)
+  if (!Number.isFinite(n) || n < per) return per
+  return Math.min(MAX_SHARERS, Math.ceil(n / per) * per)
 }
 
 type LinkRow = {
@@ -64,7 +75,7 @@ type LinkRow = {
   via: ShareVia | null
   createdAt: Date
   sessionId: string | null
-  consumer: { id: string; phone: string; createdAt: Date } | null
+  consumer: { id: string; name: string | null; phone: string; createdAt: Date } | null
   opens: number
   claims: number
   lastAt: Date | null
@@ -80,7 +91,7 @@ const links = cache(async (workspaceId: string): Promise<{ rows: LinkRow[]; coun
       select: {
         id: true, campaignId: true, via: true, createdAt: true, sharerSessionId: true,
         campaign: { select: { name: true } },
-        consumer: { select: { id: true, phone: true, createdAt: true } },
+        consumer: { select: { id: true, name: true, phone: true, createdAt: true } },
       },
     }),
     db.$queryRaw<{ id: string; opens: number; claims: number; lastAt: Date | null }[]>`
@@ -136,10 +147,11 @@ export async function networkSummary(workspaceId: string, now = new Date()): Pro
 
 export async function audienceRows(
   workspaceId: string,
-  // `q` narrows to numbers containing its digits (ignored under 2 digits); `campaignId` scopes rows AND
-  // the segment counts to one campaign, so the tab chips always agree with the table they sit over.
-  opts: { segment: AudienceSegment; limit: number; q?: string; campaignId?: string },
-): Promise<{ rows: AudienceRow[]; counts: Record<AudienceSegment, number> }> {
+  // `q` narrows to numbers containing its digits (ignored under 2 digits); `campaignIds` scopes rows AND
+  // the segment counts to those campaigns, so the filter counts always agree with the table they sit over.
+  // `page` is 1-based and clamped to what exists, so a stale link opens the last page, never an empty one.
+  opts: { segment: AudienceSegment; limit: number; page?: number; q?: string; campaignIds?: string[] },
+): Promise<{ rows: AudienceRow[]; counts: Record<AudienceSegment, number>; page: number; pages: number }> {
   const [{ rows: all, country }, payouts] = await Promise.all([
     links(workspaceId),
     db.rewardPayout.groupBy({
@@ -149,11 +161,12 @@ export async function audienceRows(
     }),
   ])
   const people = new Map<string, AudienceRow & { days: Set<string>; campaignIds: Set<string> }>()
+  const wanted = opts.campaignIds?.length ? new Set(opts.campaignIds) : null
   for (const l of all) {
     if (!l.consumer) continue
-    if (opts.campaignId && l.campaignId !== opts.campaignId) continue
+    if (wanted && !wanted.has(l.campaignId)) continue
     const p = people.get(l.consumer.id) ?? {
-      consumerId: l.consumer.id, phone: l.consumer.phone, phoneMasked: tail(l.consumer.phone), campaigns: 0, shares: 0, friendsBrought: 0, claimsCaused: 0,
+      consumerId: l.consumer.id, name: l.consumer.name ?? null, phone: l.consumer.phone, phoneMasked: tail(l.consumer.phone), campaigns: 0, shares: 0, friendsBrought: 0, claimsCaused: 0,
       rewards: { pending: 0, paid: 0, held: 0, blocked: 0 }, lastActiveAt: null, days: new Set<string>(), campaignIds: new Set<string>(),
     }
     p.campaignIds.add(l.campaignId)
@@ -181,8 +194,10 @@ export async function audienceRows(
     repeat: (r) => r.repeat,
   }
   const counts = Object.fromEntries(SEGMENTS.map((s) => [s, rows.filter(inSegment[s]).length])) as Record<AudienceSegment, number>
-  const shown = rows
-    .filter(inSegment[opts.segment])
+  const inScope = rows.filter(inSegment[opts.segment])
+  const pages = Math.max(1, Math.ceil(inScope.length / Math.max(1, opts.limit)))
+  const page = Math.min(Math.max(1, opts.page ?? 1), pages)
+  const shown = [...inScope]
     // The people who caused claims lead, then the active sharers, then the most recently seen; nulls last.
     .sort(
       (a, b) =>
@@ -191,12 +206,12 @@ export async function audienceRows(
         (b.lastActiveAt?.getTime() ?? 0) - (a.lastActiveAt?.getTime() ?? 0) ||
         a.consumerId.localeCompare(b.consumerId),
     )
-    .slice(0, Math.max(0, opts.limit))
+    .slice((page - 1) * opts.limit, page * opts.limit)
     .map((r): AudienceRow => ({
-      consumerId: r.consumerId, phone: r.phone, phoneMasked: r.phoneMasked, campaigns: r.campaigns, shares: r.shares,
+      consumerId: r.consumerId, name: r.name, phone: r.phone, phoneMasked: r.phoneMasked, campaigns: r.campaigns, shares: r.shares,
       friendsBrought: r.friendsBrought, claimsCaused: r.claimsCaused, rewards: r.rewards, lastActiveAt: r.lastActiveAt,
     }))
-  return { rows: shown, counts }
+  return { rows: shown, counts, page, pages }
 }
 
 // The sharers whose links brought the most claims, one row per sharer per campaign; an anonymous one is its Phoenix

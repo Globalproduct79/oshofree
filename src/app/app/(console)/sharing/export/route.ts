@@ -28,13 +28,16 @@ export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url)
   const segment = audienceSegment(url.searchParams.get('segment'))
   const q = (url.searchParams.get('q') ?? '').trim().slice(0, 40)
-  const c = url.searchParams.get('c') ?? ''
-  const scoped = c ? await db.campaign.findFirst({ where: { id: c, workspaceId: m.workspace.id }, select: { id: true } }) : null
+  const asked = (url.searchParams.get('c') ?? '').split(',').filter(Boolean)
+  const own = asked.length
+    ? await db.campaign.findMany({ where: { id: { in: asked }, workspaceId: m.workspace.id }, select: { id: true } })
+    : []
   const { rows } = await audienceRows(m.workspace.id, {
     segment,
     limit: Number.POSITIVE_INFINITY,
     q,
-    campaignId: c ? (scoped?.id ?? 'none') : undefined,
+    // An asked-for campaign that is not this workspace's scopes to nothing rather than to everything.
+    campaignIds: asked.length ? (own.length ? own.map((x) => x.id) : ['none']) : undefined,
   })
   const lines = [
     A.csv.head.map(cell).join(','),

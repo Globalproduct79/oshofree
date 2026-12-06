@@ -8,7 +8,7 @@ import { db } from '@/lib/db'
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(), signOut: vi.fn() }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn(), delete: vi.fn() }))
-vi.mock('next/navigation', async (o) => ({ ...(await o<typeof import('next/navigation')>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }))
+vi.mock('next/navigation', async (o) => ({ ...(await o<typeof import('next/navigation')>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => '/app/sharing' }))
 vi.mock('next/headers', () => ({ cookies: async () => jar }))
 
 let seq = 0
@@ -37,7 +37,7 @@ async function setup(o: { pointsPerShare?: number } = {}) {
   return ws
 }
 
-async function page(search: { segment?: string; people?: string } = {}) {
+async function page(search: { segment?: string; people?: string; page?: string; person?: string } = {}) {
   const markup = renderToStaticMarkup(await SharingPage({ searchParams: Promise.resolve(search) }))
   return { markup, text: text(markup) }
 }
@@ -73,7 +73,7 @@ async function seed(wsId: string) {
   for (const [c, cents] of [[live, -6000], [ended, -4000]] as const)
     await db.ledgerEntry.create({ data: { workspaceId: wsId, campaignId: c.id, kind: 'reward', amountCents: cents, at: at('2026-11-10T10:00:00Z'), description: 'x' } })
   await db.pointsLedger.createMany({ data: [{ campaignId: live.id, points: 20 }, { campaignId: ended.id, points: 10 }] })
-  return { live, ended }
+  return { live, ended, tunde }
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -116,16 +116,28 @@ describe('Sharing page', () => {
   it('garbage searchParams fall back', async () => {
     const ws = await setup()
     await seed(ws.id)
-    const { markup } = await page({ segment: 'nope', people: '-5' })
-    expect(markup).toMatch(/href="\?"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?"/)
-    // Two pressed pills: the All segment AND the All-campaigns scope; both are the fallbacks.
-    expect((markup.match(/aria-pressed="true"/g) ?? []).length).toBe(2)
+    const { markup, text: t } = await page({ segment: 'nope', people: '-5' })
+    // Nothing is pressed: the segment fell back to All and no campaign is selected.
+    expect((markup.match(/aria-pressed="true"/g) ?? []).length).toBe(0)
+    expect(t).toContain('All campaigns')
+  })
+
+  it('?person= opens the right-hand drawer with their story; a stranger is ignored', async () => {
+    const ws = await setup()
+    const { tunde } = await seed(ws.id)
+    const { markup, text: t } = await page({ person: tunde.id })
+    expect(markup).toContain('class="drawer"')
+    expect(t).toContain('+2348031234567')
+    expect(t).toContain('Named on')
+    const none = await page({ person: 'nope' })
+    expect(none.markup).not.toContain('class="drawer"')
   })
 
   it('a valid segment selects its pill', async () => {
     const ws = await setup()
     await seed(ws.id)
     const { markup } = await page({ segment: 'sharers' })
-    expect(markup).toMatch(/href="\?segment=sharers"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*href="\?segment=sharers"/)
+    expect(markup).toContain('Sharers')
+    expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Sharers|<button[^>]*>Sharers[\s\S]{0,120}aria-pressed="true"/)
   })
 })
