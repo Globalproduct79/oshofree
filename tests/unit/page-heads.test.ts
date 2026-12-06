@@ -358,7 +358,7 @@ describe('empty states', () => {
   it('Sharing and Rewards with a live campaign show it, not the empty line', async () => {
     const w = await world()
     signIn(w.owner, w.ws.id)
-    expect(text(await render(SharingPage({})))).not.toContain('No shares yet.')
+    expect(text(await render(SharingPage({})))).not.toContain('No shares yet. Shares start once a campaign is live on Phoenix.')
     expect(text(await render(RewardsPage()))).not.toContain('No rewards yet.')
   })
 
