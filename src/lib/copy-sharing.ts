@@ -73,4 +73,12 @@ export const SHARING = {
     claims: 'claims',
     empty: 'No shares yet.',
   },
+  audience: {
+    title: 'Your audience',
+    tabs: { all: 'All', sharers: 'Sharers', converters: 'Converters', repeat: 'Repeat sharers' },
+    head: ['Person', 'Campaigns', 'Shares', 'Friends', 'Claims', 'Rewards', 'Last active'],
+    empty: 'No named people yet. The audience grows as consumers claim and share.',
+    more: 'Show more',
+    rewards: { pending: 'pending', paid: 'paid', held: 'held', blocked: 'blocked' },
+  },
 } as const

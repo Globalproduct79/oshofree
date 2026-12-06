@@ -6,6 +6,7 @@ export function Box({
   sub,
   className,
   id,
+  actions,
   children,
 }: {
   title?: React.ReactNode
@@ -15,6 +16,8 @@ export function Box({
   className?: string
   // An anchor a link can land on (the campaign page's Recent activity).
   id?: string
+  // Controls for the whole panel, after the sub-line; null or left out, nothing is drawn.
+  actions?: React.ReactNode
   children?: React.ReactNode
 }) {
   return (
@@ -28,6 +31,7 @@ export function Box({
         title && <h3>{title}</h3>
       )}
       {sub && <p className="sub">{sub}</p>}
+      {actions}
       {children}
     </div>
   )
