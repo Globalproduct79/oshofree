@@ -348,4 +348,5 @@ select.sel{height:34px;padding:0 32px 0 10px;border:1px solid var(--line);border
 .ivl{background:var(--phx2);color:#7A3412;border-radius:9px;padding:9px 12px;font-size:13px;line-height:1.45;margin:0}
 .auth .box .head .acts .btn{white-space:nowrap}
 
-.aud .box table{display:block;width:100%;overflow-x:auto}
+.aud .box{overflow-x:auto}
+.aud .box table{width:100%}
