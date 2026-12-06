@@ -1,3 +1,5 @@
+import { fmt } from '@/lib/format'
+
 // The Sharing page's words (ADV §5), verbatim; the product name is OshoFree, not OfferGrid.
 export const SHARING = {
   crumb: 'Sharing',
@@ -41,5 +43,12 @@ export const SHARING = {
     title: 'Points issued',
     label: 'OshoFree points',
     note: (perShare: number) => `${perShare} per successful share · redeemable when the loyalty layer launches`,
+  },
+  // The opening section: the audience as the page's first number.
+  network: {
+    title: 'Your network',
+    sentence: 'Named, reachable, built by your offers.',
+    delta: (n: number) => `+${fmt(n)} this week`,
+    points: (n: number) => `${fmt(n)} points issued`,
   },
 } as const
