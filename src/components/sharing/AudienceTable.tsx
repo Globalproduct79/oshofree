@@ -31,7 +31,8 @@ function Rewards({ r }: { r: AudienceRow['rewards'] }) {
 // plain text (identity, not a link) — the row's action lives in its View button.
 function Person({ r, reveal }: { r: AudienceRow; reveal: boolean }) {
   const number = reveal ? r.phone : r.phoneMasked
-  if (!r.name) return <>{number}</>
+  // The name is identity too: it masks with the number (the pages also strip it server-side).
+  if (!reveal || !r.name) return <>{number}</>
   return (
     <>
       <b>{r.name}</b>

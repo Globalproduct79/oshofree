@@ -102,7 +102,7 @@ export default async function SharingPage({
       </Box>
       <div className="aud">
         <AudienceTable
-          rows={audience.rows}
+          rows={reveal ? audience.rows : audience.rows.map((r) => ({ ...r, name: null }))}
           counts={audience.counts}
           segment={segment}
           page={audience.page}
@@ -125,7 +125,7 @@ export default async function SharingPage({
       </div>
       {person && (
         <Drawer title={SHARING.person.crumb} closeHref={closeHref === '?' ? '/app/sharing' : closeHref}>
-          <PersonStory consumer={person} rows={personRows} reveal={reveal} />
+          <PersonStory consumer={reveal ? person : { ...person, name: null }} rows={personRows} reveal={reveal} />
         </Drawer>
       )}
     </>

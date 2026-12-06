@@ -95,10 +95,11 @@ describe('AudienceTable', () => {
 
 
   it('a Viewer sees masked numbers and no search', () => {
-    const m = renderToStaticMarkup(<AudienceTable reveal={false} q="" selected={[]} per={20} campaigns={[]} rows={[row(none)]} counts={counts} segment="all" page={1} pages={1} />)
+    const m = renderToStaticMarkup(<AudienceTable reveal={false} q="" selected={[]} per={20} campaigns={[]} rows={[{ ...row(none), name: 'Ada Eze' }]} counts={counts} segment="all" page={1} pages={1} />)
     expect(m).toContain('···4521')
     expect(m).not.toContain('+2348021234521')
     expect(m).not.toContain('Search by phone number')
+    expect(m).not.toContain('Ada Eze')
     const c = renderToStaticMarkup(<Chains reveal={false} chains={[{ sharer: { consumerId: 'c9', phone: '+2348101114521', phoneMasked: '···4521', named: true }, campaignName: 'Eid Data', friendsBrought: 3, claimsCaused: 2, rewardCents: 150 }]} />)
     expect(c).toContain('···4521')
     expect(c).not.toContain('+2348101114521')

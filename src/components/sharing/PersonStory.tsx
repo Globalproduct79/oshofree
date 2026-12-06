@@ -21,7 +21,8 @@ export function PersonStory({ consumer, rows, reveal }: { consumer: Consumer; ro
   return (
     <>
       <div className="pshead">
-        <b className="psnum">{consumer.name ? `${consumer.name} · ${shown}` : shown}</b>
+        {/* The name is identity too: it masks with the number (the pages also strip it server-side). */}
+        <b className="psnum">{reveal && consumer.name ? `${consumer.name} · ${shown}` : shown}</b>
         <small>{P.joined(longDate(consumer.createdAt, MARKETS[consumer.country].timezone))}</small>
       </div>
       <div className="psgrid">

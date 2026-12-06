@@ -34,7 +34,7 @@ export default async function PersonPage({ params }: { params: Promise<{ consume
           </LinkButton>
         }
       />
-      <PersonStory consumer={consumer} rows={rows} reveal={reveal} />
+      <PersonStory consumer={reveal ? consumer : { ...consumer, name: null }} rows={rows} reveal={reveal} />
     </>
   )
 }
