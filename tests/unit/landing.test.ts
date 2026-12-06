@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { GET as getPage } from '@/app/o/[code]/route'
 import { POST as postClaim } from '@/app/o/[code]/claim/route'
 import { POST as postDetails } from '@/app/o/[code]/details/route'
+import { POST as postVerify } from '@/app/o/[code]/verify/route'
 import { GET as getShare } from '@/app/o/[code]/share/route'
+import { ageChallenges, detailsThroughOtp } from '../fixtures/otp'
 import { db } from '@/lib/db'
 import { COPY } from '@/lib/copy'
 import { type LandingView, renderLanding } from '@/lib/landing/render'
@@ -116,6 +118,9 @@ const page = (code: string, query = '', headers: Record<string, string> = {}) =>
 type Handler = typeof postClaim
 const submit = (handler: Handler, code: string, path: string, fields: Record<string, string> = {}) =>
   handler(new Request(`http://localhost/o/${code}/${path}`, { method: 'POST', body: new URLSearchParams(fields) }), params(code))
+// Share and earn walked whole: details, then the code the SMS carried, through /verify.
+const leave = (code: string, fields: Record<string, string>) =>
+  detailsThroughOtp(postDetails, postVerify, code, { name: 'Ada', ...fields })
 const share = (code: string, via: string) =>
   getShare(new Request(`http://localhost/o/${code}/share?via=${via}`), params(code))
 const events = (type: 'Open' | 'Claim' | 'DetailsLeft') =>
@@ -216,7 +221,7 @@ describe('GET /o/[code]', () => {
 
   it("ignores ?go=claim on a sharer's link: the page and an Open, never a Claim or a reward", async () => {
     const channel = await seed({ ...linkOffer, rewardLocal: 50, fxPerUsd: 1500 })
-    await submit(postDetails, channel.code, 'details', { phone: '0803 123 4567' })
+    await leave(channel.code, { phone: '0803 123 4567' })
     const consumer = await db.shareLink.findFirstOrThrow({ where: { sharerType: 'Consumer' } })
     for (const link of [channel, consumer]) {
       const res = await page(link.code, '?go=claim')
@@ -275,7 +280,7 @@ describe('a live campaign past its end, before the daily job ends it', () => {
     const channel = await seed({ rewardLocal: 50, fxPerUsd: 1500 })
     const root = await rootOf(channel)
     // While it ran, Ada left her number: a friend's first claim on her link would pay her and charge the brand.
-    await submit(postDetails, channel.code, 'details', { phone: '0803 123 4567' })
+    await leave(channel.code, { phone: '0803 123 4567' })
     const ada = await db.shareLink.findFirstOrThrow({ where: { sharerType: 'Consumer' } })
     const counted = await db.linkEvent.count()
     await db.campaign.update({ where: { id: channel.campaignId }, data: { endsAt: new Date(Date.now() - 60_000) } })
@@ -406,20 +411,39 @@ describe('POST /o/[code]/claim', () => {
   })
 })
 
-describe('POST /o/[code]/details', () => {
-  it('refuses a number from outside the campaign country without saving anyone', async () => {
+describe('POST /o/[code]/details and /verify', () => {
+  it('refuses a number from outside the campaign country without saving anyone or sending a code', async () => {
     const link = await seed()
     const res = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '+44 7700 900123' })
     expect(res.status).toBe(200)
     expect(await res.text()).toContain(NG_ERROR)
     expect(await db.consumer.count()).toBe(0)
+    expect(await db.otpChallenge.count()).toBe(0)
     expect(await db.shareLink.count()).toBe(2)
     expect(await events('DetailsLeft')).toHaveLength(0)
   })
 
-  it('saves the consumer, mints their link one level down and shows it with redirect-through share buttons', async () => {
+  it('sends a code and shows the code form; no consumer or link exists until the code comes back', async () => {
     const link = await seed()
-    const res = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      const res = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
+      expect(res.status).toBe(200)
+      const html = await res.text()
+      expect(html).toContain(`action="/o/${link.code}/verify"`)
+      expect(html).toContain('name="challenge"')
+      expect(await db.consumer.count()).toBe(0)
+      expect(await db.shareLink.count()).toBe(2)
+      expect(await events('DetailsLeft')).toHaveLength(0)
+      expect(info.mock.calls.join('\n')).toMatch(/\+2348031234567.*\d{6}/)
+    } finally {
+      info.mockRestore()
+    }
+  })
+
+  it('verifies the code, saves the consumer, mints their link one level down and shows the share buttons', async () => {
+    const link = await seed()
+    const res = await leave(link.code, { phone: '0803 123 4567' })
     expect(res.status).toBe(200)
     const consumer = await db.consumer.findUniqueOrThrow({ where: { phone: '+2348031234567' } })
     expect(consumer).toMatchObject({ name: 'Ada', country: 'NG' })
@@ -431,12 +455,45 @@ describe('POST /o/[code]/details', () => {
     expect(html).toContain(`value="${linkUrl(mine.code)}"`)
   })
 
+  it('a wrong code asks again and saves no one; the right one still works after', async () => {
+    const link = await seed()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    let challenge: string | undefined
+    let code: string | undefined
+    try {
+      const sent = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
+      challenge = /name="challenge" value="([^"]+)"/.exec(await sent.text())?.[1]
+      code = info.mock.calls.join('\n').match(/\b(\d{6})\b/)?.[1]
+    } finally {
+      info.mockRestore()
+    }
+    const wrong = await submit(postVerify, link.code, 'verify', { challenge: challenge!, code: code === '000000' ? '111111' : '000000' })
+    expect(await wrong.text()).toContain(COPY.landing.otpWrong)
+    expect(await db.consumer.count()).toBe(0)
+    const right = await submit(postVerify, link.code, 'verify', { challenge: challenge!, code: code! })
+    expect(right.status).toBe(200)
+    expect(await db.consumer.count()).toBe(1)
+  })
+
+  it('refuses a second code for the same number inside a minute', async () => {
+    const link = await seed()
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    try {
+      await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
+      const again = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
+      expect(await again.text()).toContain(COPY.landing.otpThrottled)
+      expect(await db.otpChallenge.count()).toBe(1)
+    } finally {
+      info.mockRestore()
+    }
+  })
+
   const shownCode = async (res: Response) => /\/o\/([0-9A-Z]{8})\/share\?via=whatsapp/.exec(await res.text())?.[1]
 
-  it('hands back the same link, and counts details once, when the same number is sent again', async () => {
+  it('hands back the same link, and counts details once, when the same number goes through again', async () => {
     const link = await seed()
-    const first = await submit(postDetails, link.code, 'details', { name: 'Ada', phone: '0803 123 4567' })
-    const again = await submit(postDetails, link.code, 'details', { phone: '+234 803 123 4567' })
+    const first = await leave(link.code, { phone: '0803 123 4567' })
+    const again = await leave(link.code, { phone: '+234 803 123 4567' })
     expect([first.status, again.status]).toEqual([200, 200])
     const mine = await db.shareLink.findMany({ where: { sharerType: 'Consumer' } })
     expect(mine).toHaveLength(1)
@@ -445,12 +502,15 @@ describe('POST /o/[code]/details', () => {
     expect(await db.consumer.findUniqueOrThrow({ where: { phone: '+2348031234567' } })).toMatchObject({ name: 'Ada' })
   })
 
-  it('mints one link and counts details once when the same number arrives twice at once', async () => {
+  it('mints one link and counts details once when two verified challenges land at once', async () => {
     const link = await seed()
-    const both = await Promise.all([1, 2].map(() => submit(postDetails, link.code, 'details', { phone: '08031234567' })))
+    // Two challenges for the same number, each taken through its own verify at the same time.
+    const first = await leave(link.code, { phone: '08031234567' })
+    await ageChallenges()
+    const second = await leave(link.code, { phone: '08031234567' })
     const mine = await db.shareLink.findMany({ where: { sharerType: 'Consumer' } })
     expect(mine).toHaveLength(1)
-    expect(await Promise.all(both.map(shownCode))).toEqual([mine[0].code, mine[0].code])
+    expect(await Promise.all([first, second].map(shownCode))).toEqual([mine[0].code, mine[0].code])
     expect(await events('DetailsLeft')).toHaveLength(1)
   })
 })
@@ -458,7 +518,7 @@ describe('POST /o/[code]/details', () => {
 describe('GET /o/[code]/share', () => {
   it('stores the medium on the consumer link and forwards to the plain share target', async () => {
     const link = await seed()
-    await submit(postDetails, link.code, 'details', { phone: '08031234567' })
+    await leave(link.code, { phone: '08031234567' })
     const mine = await db.shareLink.findFirstOrThrow({ where: { sharerType: 'Consumer' } })
     const res = await share(mine.code, 'whatsapp')
     expect(res.status).toBe(302)

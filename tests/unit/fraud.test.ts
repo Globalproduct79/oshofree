@@ -79,7 +79,7 @@ describe('fraud rules', () => {
 describe('evaluate', () => {
   it('queues an ordinary successful share', async () => {
     const w = await world()
-    expect(await evaluate(input(w, await sharerLink(w, ADA, 'dev-ada')))).toEqual({ status: 'queued', reason: null })
+    expect(await evaluate(input(w, await sharerLink(w, ADA, 'dev-ada')))).toEqual({ status: 'pending', reason: null })
   })
 
   it('holds a sharer with no known phone before any other check, even a claim from their own device', async () => {
@@ -96,7 +96,7 @@ describe('evaluate', () => {
     expect(await evaluate(input(w, ada, { friendVisitorId: 'dev-x', friendSessionId: 'dev-ada' }))).toEqual({
       status: 'blocked', reason: 'same_device',
     })
-    await payouts(w, ada, ['queued', 'queued', 'queued', 'queued', 'queued'])
+    await payouts(w, ada, ['pending', 'pending', 'pending', 'pending', 'pending'])
     expect(await evaluate(input(w, ada, { friendVisitorId: 'dev-ada' }))).toEqual({ status: 'blocked', reason: 'same_device' })
   })
 
@@ -107,15 +107,15 @@ describe('evaluate', () => {
     expect(await evaluate(input(w, ada, { friendVisitorId: 'dev-ada' }))).toMatchObject({ reason: 'same_device' })
     await ensureFraudRules()
     await disable('same_device')
-    expect(await evaluate(input(w, ada, { friendVisitorId: 'dev-ada' }))).toEqual({ status: 'queued', reason: null })
+    expect(await evaluate(input(w, ada, { friendVisitorId: 'dev-ada' }))).toEqual({ status: 'pending', reason: null })
   })
 
   it("holds the sixth share of the day at the workspace's default cap of 5, counting held but not blocked or rejected", async () => {
     const w = await world()
     const ada = await sharerLink(w, ADA, 'dev-ada')
-    await payouts(w, ada, ['queued', 'sent', 'held', 'held', 'blocked', 'rejected'])
-    expect(await evaluate(input(w, ada))).toEqual({ status: 'queued', reason: null })
-    await payouts(w, ada, ['queued'])
+    await payouts(w, ada, ['pending', 'paid', 'held', 'held', 'blocked', 'rejected'])
+    expect(await evaluate(input(w, ada))).toEqual({ status: 'pending', reason: null })
+    await payouts(w, ada, ['pending'])
     // Both limits are 5: the advertiser's own cap names it.
     expect(await evaluate(input(w, ada))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
   })
@@ -123,42 +123,42 @@ describe('evaluate', () => {
   it('applies the platform floor of 5 under a workspace cap of 8, and the workspace cap once the floor is off', async () => {
     const w = await world({ rewardMaxPerSharerPerDay: 8 })
     const ada = await sharerLink(w, ADA, 'dev-ada')
-    await payouts(w, ada, ['queued', 'queued', 'queued', 'queued', 'queued'])
+    await payouts(w, ada, ['pending', 'pending', 'pending', 'pending', 'pending'])
     expect(await evaluate(input(w, ada))).toEqual({ status: 'held', reason: 'platform_cap' })
     await ensureFraudRules()
     await disable('per_sharer_daily')
-    expect(await evaluate(input(w, ada))).toEqual({ status: 'queued', reason: null })
-    await payouts(w, ada, ['queued', 'queued', 'queued'])
+    expect(await evaluate(input(w, ada))).toEqual({ status: 'pending', reason: null })
+    await payouts(w, ada, ['pending', 'pending', 'pending'])
     expect(await evaluate(input(w, ada))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
   })
 
   it('applies a workspace cap below the floor', async () => {
     const w = await world({ rewardMaxPerSharerPerDay: 3 })
     const ada = await sharerLink(w, ADA, 'dev-ada')
-    await payouts(w, ada, ['queued', 'queued'])
-    expect(await evaluate(input(w, ada))).toEqual({ status: 'queued', reason: null })
-    await payouts(w, ada, ['queued'])
+    await payouts(w, ada, ['pending', 'pending'])
+    expect(await evaluate(input(w, ada))).toEqual({ status: 'pending', reason: null })
+    await payouts(w, ada, ['pending'])
     expect(await evaluate(input(w, ada))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
   })
 
   it("counts the market's local day: 22:59 UTC yesterday is Lagos yesterday, 23:00 UTC is Lagos today", async () => {
     const w = await world()
     const ada = await sharerLink(w, ADA, 'dev-ada')
-    await payouts(w, ada, ['queued', 'queued', 'queued', 'queued', 'queued'], { at: new Date('2026-11-13T22:59:59Z') })
-    await payouts(w, ada, ['queued', 'queued', 'queued', 'queued'], { at: new Date('2026-11-13T23:00:00Z') })
-    expect(await evaluate(input(w, ada))).toEqual({ status: 'queued', reason: null })
-    await payouts(w, ada, ['queued'], { at: new Date('2026-11-14T22:59:59Z') })
+    await payouts(w, ada, ['pending', 'pending', 'pending', 'pending', 'pending'], { at: new Date('2026-11-13T22:59:59Z') })
+    await payouts(w, ada, ['pending', 'pending', 'pending', 'pending'], { at: new Date('2026-11-13T23:00:00Z') })
+    expect(await evaluate(input(w, ada))).toEqual({ status: 'pending', reason: null })
+    await payouts(w, ada, ['pending'], { at: new Date('2026-11-14T22:59:59Z') })
     expect(await evaluate(input(w, ada))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
   })
 
   it("counts the sharer's rewards from other advertisers toward the platform floor, never toward a workspace's own cap", async () => {
     const other = await world({ rewardMaxPerSharerPerDay: 8 })
     const there = await sharerLink(other, ADA, 'dev-ada')
-    await payouts(other, there, ['queued', 'queued', 'queued'])
+    await payouts(other, there, ['pending', 'pending', 'pending'])
     const tight = await world({ rewardMaxPerSharerPerDay: 3 })
     const here = await sharerLink(tight, ADA, 'dev-ada-2')
-    expect(await evaluate(input(tight, here))).toEqual({ status: 'queued', reason: null })
-    await payouts(other, there, ['queued', 'queued'])
+    expect(await evaluate(input(tight, here))).toEqual({ status: 'pending', reason: null })
+    await payouts(other, there, ['pending', 'pending'])
     expect(await evaluate(input(tight, here))).toEqual({ status: 'held', reason: 'platform_cap' })
   })
 
@@ -166,7 +166,7 @@ describe('evaluate', () => {
     const FRIEND = '+2348090000001'
 
     // The friend claimed from device dev-f on each sharer's link, then left their number from that device.
-    async function friendClaimedOn(w: World, links: ShareLink[], status: PayoutStatus = 'queued') {
+    async function friendClaimedOn(w: World, links: ShareLink[], status: PayoutStatus = 'pending') {
       for (const link of links) {
         const e = await db.linkEvent.create({ data: { linkId: link.id, type: 'Claim', visitorId: 'dev-f', ipHash: 'h', userAgent: 'ua', at: NOW } })
         await db.rewardPayout.create({
@@ -192,12 +192,12 @@ describe('evaluate', () => {
       const c = await sharerLink(w, '+2348030000003', 'dev-c')
       await friendClaimedOn(w, [a, b])
       expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'held', reason: 'phone_reuse' })
-      expect(await evaluate(input(w, a, { friendPhone: FRIEND }))).toEqual({ status: 'queued', reason: null })
-      expect(await evaluate(input(w, c))).toEqual({ status: 'queued', reason: null })
-      expect(await evaluate(input(w, c, { friendPhone: '+2348090000009' }))).toEqual({ status: 'queued', reason: null })
+      expect(await evaluate(input(w, a, { friendPhone: FRIEND }))).toEqual({ status: 'pending', reason: null })
+      expect(await evaluate(input(w, c))).toEqual({ status: 'pending', reason: null })
+      expect(await evaluate(input(w, c, { friendPhone: '+2348090000009' }))).toEqual({ status: 'pending', reason: null })
       await ensureFraudRules()
       await disable('phone_reuse')
-      expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'queued', reason: null })
+      expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'pending', reason: null })
     })
 
     it("counts neither blocked payouts nor the friend's own links as other sharers", async () => {
@@ -211,11 +211,11 @@ describe('evaluate', () => {
       await friendClaimedOn(w, [a, own])
       await friendClaimedOn(w, [b], 'blocked')
       // Linked to a only: own is the friend, b was blocked.
-      expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'queued', reason: null })
+      expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'pending', reason: null })
       await friendClaimedOn(w, [d])
       // Linked to a and d: a third sharer is held, but the friend's own link is not a third sharer.
       expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'held', reason: 'phone_reuse' })
-      expect(await evaluate(input(w, own, { friendPhone: FRIEND }))).toEqual({ status: 'queued', reason: null })
+      expect(await evaluate(input(w, own, { friendPhone: FRIEND }))).toEqual({ status: 'pending', reason: null })
     })
 
     it('comes after the daily cap and before the campaign cap', async () => {
@@ -226,7 +226,7 @@ describe('evaluate', () => {
       await friendClaimedOn(w, [a, b])
       // The budget's 20 % is 20 cents; 6 are spent, so 15 more would cross it.
       expect(await evaluate(input(w, c, { friendPhone: FRIEND, amountCents: 15 }))).toEqual({ status: 'held', reason: 'phone_reuse' })
-      await payouts(w, c, ['queued', 'queued', 'queued', 'queued', 'queued'])
+      await payouts(w, c, ['pending', 'pending', 'pending', 'pending', 'pending'])
       expect(await evaluate(input(w, c, { friendPhone: FRIEND }))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
     })
   })
@@ -236,24 +236,24 @@ describe('evaluate', () => {
     const w = await world()
     const a = await sharerLink(w, '+2348030000001', 'dev-a')
     const b = await sharerLink(w, '+2348030000002', 'dev-b')
-    await payouts(w, a, ['queued', 'sent'], { amountCents: 900 })
+    await payouts(w, a, ['pending', 'paid'], { amountCents: 900 })
     await payouts(w, a, ['held', 'blocked', 'rejected'], { amountCents: 900 })
-    expect(await evaluate(input(w, b, { amountCents: 200 }))).toEqual({ status: 'queued', reason: null })
+    expect(await evaluate(input(w, b, { amountCents: 200 }))).toEqual({ status: 'pending', reason: null })
     expect(await evaluate(input(w, b, { amountCents: 201 }))).toEqual({ status: 'rejected', reason: 'cap' })
   })
 
   it("caps at the lower of the campaign's percentage and the workspace's ceiling", async () => {
     const w = await world({ rewardCapPct: 10 }, { rewardCapPct: 20 })
     const a = await sharerLink(w, ADA, 'dev-a')
-    await payouts(w, a, ['queued'], { amountCents: 998 })
-    expect(await evaluate(input(w, a, { amountCents: 2 }))).toEqual({ status: 'queued', reason: null })
+    await payouts(w, a, ['pending'], { amountCents: 998 })
+    expect(await evaluate(input(w, a, { amountCents: 2 }))).toEqual({ status: 'pending', reason: null })
     expect(await evaluate(input(w, a, { amountCents: 3 }))).toEqual({ status: 'rejected', reason: 'cap' })
   })
 
   it('holds for the daily cap rather than rejecting for the campaign cap', async () => {
     const w = await world({}, { budgetUsd: 1 })
     const a = await sharerLink(w, ADA, 'dev-a')
-    await payouts(w, a, ['queued', 'queued', 'queued', 'queued', 'queued'], { amountCents: 4 })
+    await payouts(w, a, ['pending', 'pending', 'pending', 'pending', 'pending'], { amountCents: 4 })
     expect(await evaluate(input(w, a, { amountCents: 4 }))).toEqual({ status: 'held', reason: 'cap_per_sharer' })
   })
 })

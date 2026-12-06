@@ -1,10 +1,9 @@
 'use server'
 
+import { searchWorkspace } from '@/lib/search'
 import { requireMember } from '@/lib/permissions'
-import { searchWorkspace, type WorkspaceSearch } from '@/lib/search'
 
-// Every role may search its own workspace.
-export async function searchAction(q: string): Promise<WorkspaceSearch> {
+export async function searchAction(q: string) {
   const { workspace } = await requireMember('view')
   return searchWorkspace(workspace.id, q)
 }

@@ -143,12 +143,12 @@ async function world() {
   await linkEvents(d1.id, 1)
 
   // Successful shares: payouts not blocked or rejected. A: 4 + 2 + 1 + 1 = 8.
-  await payouts(a, p1.id, ['queued', 'queued', 'sent', 'sent', 'blocked'], { sharerSessionId: 'sess-abcd1234' })
-  await payouts(a, p2.id, ['sent', 'held'], { sharerConsumerId: k1.id })
-  await payouts(a, c3.id, ['queued'], { sharerConsumerId: k1.id })
-  await payouts(a, c1.id, ['rejected', 'queued'], { sharerConsumerId: k2.id })
-  await payouts(b, b1.id, ['queued'], { sharerSessionId: 'sb1', amountCents: 8 })
-  await payouts(d, d1.id, ['queued', 'queued'], { sharerSessionId: 'sd1', amountCents: 8 })
+  await payouts(a, p1.id, ['pending', 'pending', 'paid', 'paid', 'blocked'], { sharerSessionId: 'sess-abcd1234' })
+  await payouts(a, p2.id, ['paid', 'held'], { sharerConsumerId: k1.id })
+  await payouts(a, c3.id, ['pending'], { sharerConsumerId: k1.id })
+  await payouts(a, c1.id, ['rejected', 'pending'], { sharerConsumerId: k2.id })
+  await payouts(b, b1.id, ['pending'], { sharerSessionId: 'sb1', amountCents: 8 })
+  await payouts(d, d1.id, ['pending', 'pending'], { sharerSessionId: 'sd1', amountCents: 8 })
 
   const kolaPaid = await invoice(kola.id, 'paid')
   const mediaPaid = await invoice(media.id, 'paid')
@@ -236,7 +236,7 @@ describe('campaignMetrics', () => {
     const { a, phoenix } = await world()
     for (let i = 0; i < 4; i++) {
       const l = await link(a, phoenix.id, 1, 'Channel', { sharerSessionId: `extra-000${i}`, via: 'sms' })
-      await payouts(a, l.id, ['sent', 'sent'], { sharerSessionId: `extra-000${i}` })
+      await payouts(a, l.id, ['paid', 'paid'], { sharerSessionId: `extra-000${i}` })
     }
     const { topSharers } = await campaignMetrics(a.id, NOW)
     expect(topSharers.map((s) => s.claims)).toEqual([4, 3, 2, 2, 2])

@@ -148,8 +148,8 @@ describe('what a user does is stored, and every page reads it back after a resta
       const now = new Date()
 
       // The switcher and Platform › Advertisers: the workspace, approved, with its live campaign; not demo data.
-      expect(await listSwitcher(ama)).toMatchObject([{ id: ws.id, name: 'Ama Foods', status: 'approved', demo: false }])
-      expect(await advertiserRows()).toMatchObject([{ id: ws.id, name: 'Ama Foods', owner: 'Ama Owusu', campaigns: 1, live: 1, demo: false }])
+      expect(await listSwitcher(ama)).toMatchObject([{ id: ws.id, name: 'Ama Foods', status: 'approved' }])
+      expect(await advertiserRows()).toMatchObject([{ id: ws.id, name: 'Ama Foods', owner: 'Ama Owusu', campaigns: 1, live: 1 }])
       // People: Ama as Owner, Kojo's invite open.
       expect(await members(ws.id)).toMatchObject([{ name: 'Ama Owusu', role: 'Owner' }])
       expect(await openInvites(ws.id)).toMatchObject([{ email: 'kojo@amafoods.test', role: 'Manager', invitedBy: 'Ama Owusu' }])
@@ -174,13 +174,13 @@ describe('what a user does is stored, and every page reads it back after a resta
           '+234 80• ••• 4567 shared via WhatsApp',
           'A friend of +234 80• ••• 4567 opened the offer',
           'A friend of +234 80• ••• 4567 took claim code PHX-••••',
-          '₦50 airtime for +234 80• ••• 4567 sent',
+          '₦50 airtime for +234 80• ••• 4567 Paid',
         ]),
       )
       // Sharing: the sharer with one friend's open and claim. Global's Rewards ledger: one successful share.
       expect((await workspaceSharers(ws.id)).rows).toMatchObject([{ campaignId: submitted.id, opened: 1, claimed: 1 }])
       expect(await rewardsLedgerRows()).toMatchObject([{ campaignId: submitted.id, workspaceName: 'Ama Foods', successfulShares: 1 }])
-      expect(await fresh.rewardPayout.findMany({ select: { status: true, amountLocal: true } })).toEqual([{ status: 'sent', amountLocal: 50 }])
+      expect(await fresh.rewardPayout.findMany({ select: { status: true, amountLocal: true } })).toEqual([{ status: 'paid', amountLocal: 50 }])
     } finally {
       // Whatever failed above, the new client's connection closes and the next test gets the old client back.
       await fresh?.$disconnect()

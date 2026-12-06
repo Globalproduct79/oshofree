@@ -139,7 +139,7 @@ describe('seed', () => {
     // Held payouts for Global's queue, and a blocked one.
     expect(await db.rewardPayout.count({ where: { status: 'held', reason: 'phone_reuse' } })).toBeGreaterThan(0)
     expect(await db.rewardPayout.count({ where: { status: 'blocked', reason: 'same_device' } })).toBeGreaterThan(0)
-    expect(await db.rewardPayout.count({ where: { status: 'sent' } })).toBeGreaterThan(0)
+    expect(await db.rewardPayout.count({ where: { status: 'paid' } })).toBeGreaterThan(0)
     expect(await db.aggregatorTopup.count({ where: { amountCents: 124000 } })).toBe(1)
 
     // Invoices: the inventory's numbers and statuses, each in its workspace's country.

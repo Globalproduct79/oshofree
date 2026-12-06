@@ -21,6 +21,15 @@ export const COPY = {
     signUpAction: 'Create account',
     toSignUp: 'New to OshoFree? Create an account',
     toSignIn: 'Already have an account? Sign in',
+    // The left panel of the split (6 Dec): a sample offer card and the chain that pays, in the product's own words.
+    panel: {
+      tileInitials: 'KB',
+      tileHeadline: 'Buy 2 bottles, get 1 free',
+      tileBrand: 'Kola Bright · Nigeria',
+      tileReward: 'Earn ₦1,000 airtime',
+      chain: ['You share your link', 'A friend claims the offer', 'Airtime lands on your line'],
+      line: 'Every claim becomes a named customer. Every share is traceable.',
+    },
   },
   workspace: {
     // /app/new-workspace, before the user has any workspace.
@@ -80,7 +89,7 @@ export const COPY = {
     yourCode: 'Your code',
     shareTitle: 'Share and earn',
     shareLead: 'Leave your number to get your own link to pass on.',
-    nameLabel: 'Name (optional)',
+    nameLabel: 'Name',
     phoneLabel: 'Mobile number',
     getLink: 'Get my link',
     yourLink: 'Your link',
@@ -92,6 +101,15 @@ export const COPY = {
     error: 'Something went wrong on our side. Try again in a minute.',
     phoneErrorNG: 'Enter a Nigerian mobile number, like 0803 123 4567.',
     phoneError: (country: string) => `Enter a mobile number for ${country}, like +254 712 345 678`,
+    // The claim's OTP step: the code sent by SMS before the number earns a link.
+    otpLead: (phone: string) => `We sent a 6-digit code to ${phone}. Enter it to get your link.`,
+    otpLabel: 'Your 6-digit code',
+    otpVerify: 'Verify',
+    otpWrong: 'That code is not right. Check the SMS and try again.',
+    otpExpired: 'That code has expired. Go back to the offer and ask for a new one.',
+    otpLocked: 'Too many tries. Go back to the offer and ask for a new code.',
+    otpThrottled: 'We just sent you a code. Wait a minute before asking for another.',
+    otpStartOver: 'Back to the offer',
     // Ours (Prompt 7): the console's preview of this page, and what a preview link answers.
     preview: 'Preview — nothing is recorded',
     previewOnly: 'This is a preview link. Nothing was counted, and no code or link was made.',

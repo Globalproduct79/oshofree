@@ -299,7 +299,7 @@ describe('the numbers', () => {
       })),
     })
     await db.rewardPayout.createMany({
-      data: (['sent', 'queued', 'blocked'] as const).map((status) => ({
+      data: (['paid', 'pending', 'blocked'] as const).map((status) => ({
         campaignId: c.id, workspaceId: ws.id, shareLinkId: shared.id, sharerConsumerId: consumer.id,
         // ₦5,426 at ₦1,550 to the dollar is 350 cents (₦5,425 back again): the page sums the stored airtime.
         claimEventKey: `claim${next()}`, amountLocal: 5426, amountCents: 350, status,
@@ -757,7 +757,7 @@ describe('Recent activity', () => {
     expect(t).toContain('Recent activity Every event on this campaign, newest first, in Nigeria time. Hover a line for its record id.')
     expect(text(activity(markup)).trim()).toContain(
       [
-        '₦50 airtime for Phoenix user · ••77ab held — No phone number · 13 Nov, 10:12',
+        '₦50 airtime for Phoenix user · ••77ab Held — No phone number · 13 Nov, 10:12',
         'A friend of Phoenix user · ••77ab took claim code PHX-•••• · 13 Nov, 10:12',
         'A friend of Phoenix user · ••77ab opened the offer · 13 Nov, 10:10',
         'Phoenix user · ••77ab shared via WhatsApp · 13 Nov, 10:00',

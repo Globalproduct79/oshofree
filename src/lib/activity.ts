@@ -376,7 +376,7 @@ function what(r: Row, c: Campaignish, channel: string): string {
     case 'friendClaim':
       return A.friendClaim[c.redeemMethod](sharer)
     case 'reward':
-      return A.reward(amount(), sharer, r.status!, r.status === 'queued' || r.status === 'sent' ? null : reasonText(r.reason))
+      return A.reward(amount(), sharer, r.status!, r.status === 'pending' || r.status === 'paid' ? null : reasonText(r.reason))
     case 'points':
       return A.points(r.points ?? 0, sharer)
   }
@@ -486,7 +486,7 @@ export type SharerRow = {
   via: string | null
   opened: number
   claimed: number
-  // "₦50 queued · ₦100 sent", or null before any reward.
+  // "₦50 pending · ₦100 paid", or null before any reward.
   rewards: string | null
   // Their friends' events, newest first, at most PAGE; `total` counts them all.
   lines: ActivityLine[]
@@ -504,18 +504,18 @@ type SharerSummary = {
   vias: ShareVia[] | null
   opened: number
   claimed: number
-  queued: number
-  sent: number
+  pending: number
+  paid: number
   held: number
 }
 
-const SHOWN = ['queued', 'sent', 'held'] as const satisfies readonly PayoutStatus[]
+const SHOWN = ['pending', 'paid', 'held'] as const satisfies readonly PayoutStatus[]
 
 function friendLine(r: Row, c: Campaignish): string {
   const tz = MARKETS[c.country].timezone
   if (r.kind === 'friendOpen') return A.line(S.friendOpen, fdt(r.at, tz))
   if (r.kind === 'friendClaim') {
-    const reason = r.status === 'queued' || r.status === 'sent' ? null : reasonText(r.reason)
+    const reason = r.status === 'pending' || r.status === 'paid' ? null : reasonText(r.reason)
     return A.line(S.rewardTail(S.friendClaim[c.redeemMethod], localAmount(r.amount ?? 0, c.country), r.status!, reason), fdt(r.at, tz))
   }
   // A friend who got a link of their own: the link's own sharer.
@@ -545,8 +545,8 @@ export async function workspaceSharers(workspaceId: string, opts: { limit?: numb
       array_agg(DISTINCT "via") FILTER (WHERE "kind" = 'share') AS "vias",
       (count(*) FILTER (WHERE "kind" = 'friendOpen'))::int AS "opened",
       (count(*) FILTER (WHERE "kind" = 'friendClaim'))::int AS "claimed",
-      (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'queued'), 0))::int AS "queued",
-      (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'sent'), 0))::int AS "sent",
+      (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'pending'), 0))::int AS "pending",
+      (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'paid'), 0))::int AS "paid",
       (coalesce(sum("amount") FILTER (WHERE "kind" = 'reward' AND "status" = 'held'), 0))::int AS "held"
     FROM a WHERE "sharer" IS NOT NULL
     GROUP BY "campaignId", "sharer"

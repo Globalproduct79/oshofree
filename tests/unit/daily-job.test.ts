@@ -2,7 +2,6 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { ChannelEventType, NotificationKind, Prisma } from '@prisma/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runDailyJobAction } from '@/app/admin/review/actions'
 import { auth } from '@/lib/auth'
 import { db } from '@/lib/db'
 import { endCampaign } from '@/lib/campaigns'
@@ -75,7 +74,7 @@ async function queuedPayout(workspaceId: string, campaignId: string, channelId: 
   const link = await db.shareLink.create({ data: { code: `ROOT${++seq}`, campaignId, channelId, depth: 0, sharerType: 'Root' } })
   await db.aggregatorAccount.upsert({ where: { id: 'reloadly' }, create: { id: 'reloadly', balanceCents: 1000 }, update: {} })
   return db.rewardPayout.create({
-    data: { campaignId, workspaceId, shareLinkId: link.id, claimEventKey: `claim-${seq}`, amountLocal: 50, amountCents: 3, status: 'queued' },
+    data: { campaignId, workspaceId, shareLinkId: link.id, claimEventKey: `claim-${seq}`, amountLocal: 50, amountCents: 3, status: 'pending' },
   })
 }
 
@@ -225,7 +224,7 @@ describe('runDaily — delivery charges', () => {
     }
     expect(await deliveries(broken.id)).toEqual([])
     expect(await deliveries(fine.id)).toHaveLength(1)
-    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'sent' })
+    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'paid' })
   })
 
   it('keeps the day when a duty fails, runs the later duties, and a replay finishes it charging nothing twice', async () => {
@@ -246,7 +245,7 @@ describe('runDaily — delivery charges', () => {
     expect(await runDaily(at('2026-11-10T13:00:00Z'))).toEqual({ skipped: true })
     expect(await runDaily(at('2026-11-10T13:00:00Z'), undefined, { replay: true })).toMatchObject({ skipped: false, payouts: 1, errors: [] })
     expect(await deliveries(c.id)).toHaveLength(1)
-    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'sent' })
+    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: payout.id } })).toMatchObject({ status: 'paid' })
   })
 
   it('dates a charge inside the day it charges when the job runs the next morning', async () => {
@@ -384,7 +383,7 @@ describe('runDaily — credit, payouts', () => {
     const c = await campaign(ws.id)
     const p = await queuedPayout(ws.id, c.id, phoenix.id)
     expect(await runDaily(at('2026-11-10T12:00:00Z'))).toMatchObject({ payouts: 1 })
-    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: 'sent', sentAt: at('2026-11-10T12:00:00Z') })
+    expect(await db.rewardPayout.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ status: 'paid', sentAt: at('2026-11-10T12:00:00Z') })
   })
 })
 
@@ -567,72 +566,6 @@ describe('runDaily — invoices', () => {
     await runDaily(at('2026-11-12T12:00:00Z'), at('2026-11-13T02:00:00Z'))
     await runDaily(at('2026-11-15T12:00:00Z'), at('2026-11-16T02:00:00Z'))
     expect(await notes('credit')).toEqual([])
-  })
-})
-
-describe('runDailyJobAction', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs()
-    vi.useRealTimers()
-  })
-
-  async function signIn(isGlobalAdmin: boolean) {
-    const user = await db.user.create({ data: { email: `${isGlobalAdmin ? 'admin' : 'tunde'}@x.test`, name: 'U', passwordHash: 'x', isGlobalAdmin } })
-    vi.mocked(auth).mockResolvedValue({ user: { id: user.id, isGlobalAdmin }, expires: '' } as never)
-  }
-
-  it('is refused without DEMO_CONTROLS', async () => {
-    vi.stubEnv('DEMO_CONTROLS', '')
-    await signIn(true)
-    expect(await runDailyJobAction()).toEqual({ error: 'FORBIDDEN' })
-    expect(await db.jobRun.count()).toBe(0)
-  })
-
-  it('is refused for anyone but Global', async () => {
-    vi.stubEnv('DEMO_CONTROLS', '1')
-    await signIn(false)
-    expect(await runDailyJobAction()).toEqual({ error: 'FORBIDDEN' })
-    expect(await db.jobRun.count()).toBe(0)
-  })
-
-  it('is the cron run: the market day that has just finished, replayed past the guard on every click', async () => {
-    vi.stubEnv('DEMO_CONTROLS', '1')
-    vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(at('2026-11-11T14:00:00Z'))
-    await signIn(true)
-    const { ws, phoenix } = await world()
-    const c = await campaign(ws.id)
-    await events(phoenix.id, c.id, 'Impression', 1000, '2026-11-10T12:00:00Z')
-    // The 02:00 UTC cron already ran the day.
-    expect(await runDaily(previousMarketDay(at('2026-11-11T02:00:00Z')), at('2026-11-11T02:00:00Z'))).toMatchObject({ charged: 1 })
-    // A late batch for 10 Nov, and today's impressions, which no run charges until today is over.
-    await events(phoenix.id, c.id, 'Impression', 500, '2026-11-10T20:00:00Z')
-    await events(phoenix.id, c.id, 'Impression', 400, '2026-11-11T09:00:00Z')
-
-    expect(await runDailyJobAction()).toMatchObject({ ok: true, summary: { skipped: false, charged: 1, errors: [] } })
-    // 1,500 impressions × 120 ¢ ÷ 1,000: the day's one line, raised to its total.
-    expect(await deliveries(c.id)).toMatchObject([{ amountCents: -180, dedupeKey: `delivery:${c.id}:2026-11-10` }])
-    expect(await runDailyJobAction()).toMatchObject({ ok: true, summary: { skipped: false, charged: 0 } })
-    expect(await deliveries(c.id)).toHaveLength(1)
-    const runs = await db.jobRun.findMany({ where: { name: 'daily' } })
-    expect(runs.map((r) => r.day)).toEqual([at('2026-11-10T00:00:00Z')])
-
-    // Each click is recorded, like "Simulate a day" (Prompt 9): who ran the job, on which run, and what it did — its
-    // errors too, which the toast only counts.
-    const admin = await db.user.findFirstOrThrow({ where: { isGlobalAdmin: true } })
-    const audits = await db.auditEvent.findMany({ where: { action: 'demo.runDaily' } })
-    expect(audits).toHaveLength(2)
-    for (const a of audits) expect(a).toMatchObject({ actorId: admin.id, targetType: 'JobRun', targetId: runs[0].id, workspaceId: null })
-    expect(audits.map((a) => a.after)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ charged: 1, errors: [] }), expect.objectContaining({ charged: 0, errors: [] })]),
-    )
-  })
-
-  it('records nothing when refused', async () => {
-    vi.stubEnv('DEMO_CONTROLS', '')
-    await signIn(true)
-    await runDailyJobAction()
-    expect(await db.auditEvent.count()).toBe(0)
   })
 })
 

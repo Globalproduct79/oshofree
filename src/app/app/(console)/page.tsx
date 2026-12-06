@@ -2,21 +2,18 @@ import { DraftCard, EmptyUnlessDraft } from '@/components/campaign/DraftCard'
 import { newCampaignDefaults } from '@/components/campaign/form/values'
 import { HomeFilterPills } from '@/components/campaign/HomeFilterPills'
 import { PauseResume } from '@/components/campaign/PauseResume'
-import { SimulateDayButton } from '@/components/demo/SimulateDayButton'
 import { CampaignCard, EmptyState, HeroCampaignCard, LinkButton, NewCampaignTile } from '@/components/og'
 import { ArrivalToast } from '@/components/shell/ArrivalToast'
 import { PageHead } from '@/components/shell/PageHead'
 import { homePills, parseHomeFilter, pillShown, sectionTitle } from '@/lib/campaign-filters'
 import { HOME } from '@/lib/copy-home'
 import { INVITE_PAGE } from '@/lib/copy-people'
-import { demoControlsOn } from '@/lib/demo/controls'
 import { hourIn } from '@/lib/format'
 import { firstName, heroModel } from '@/lib/home'
 import { JOINED_PARAM } from '@/lib/invite-join'
 import { MARKETS } from '@/lib/markets'
 import { can, requireMember } from '@/lib/permissions'
 import { homeCards } from '@/lib/reports'
-import { simulateDayAction } from './campaigns/actions'
 
 const NEW = '/app/campaigns/new'
 const campaignHref = (id: string) => `/app/campaigns/${id}`
@@ -40,7 +37,6 @@ export default async function CampaignsHome({ searchParams }: { searchParams: Pr
   const hero = home.hero && { id: home.hero.id, status: home.hero.status, model: await heroModel(home.hero, now) }
   // A Viewer sees the page without the controls that change anything (spec §6.2).
   const canAct = can(role, 'campaigns')
-  const demo = demoControlsOn(user.isGlobalAdmin)
   const greeting = HOME.greeting(hourIn(now, MARKETS[ws.country].timezone))
   // The New form's draft, kept in this browser: a card in the grid, and the empty state gives way to it.
   const draft = canAct && { workspaceId: ws.id, defaults: newCampaignDefaults(ws, now) }
@@ -68,15 +64,10 @@ export default async function CampaignsHome({ searchParams }: { searchParams: Pr
         title={HOME.title(greeting, firstName(user.name))}
         lead={HOME.lead}
         actions={
-          (demo || canAct) && (
-            <>
-              {demo && <SimulateDayButton action={simulateDayAction} />}
-              {canAct && (
-                <LinkButton variant="primary" href={NEW}>
-                  {HOME.newCampaign}
-                </LinkButton>
-              )}
-            </>
+          canAct && (
+            <LinkButton variant="primary" href={NEW}>
+              {HOME.newCampaign}
+            </LinkButton>
           )
         }
       />

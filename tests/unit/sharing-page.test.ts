@@ -62,11 +62,11 @@ async function seed(wsId: string) {
     db.channelEvent.createMany({ data: Array.from({ length: n }, () => ({ campaignId: c.id, channelId: phoenix.id, type, sessionId: `s${next()}`, at: at('2026-11-10T10:00:00Z'), dedupeKey: `e${next()}` })) })
   await channelEvents(live, 'Open', 10)
   await channelEvents(ended, 'Open', 10)
-  const payout = (c: { id: string }, linkId: string, status: 'sent' | 'queued', cents: number) =>
+  const payout = (c: { id: string }, linkId: string, status: 'paid' | 'pending', cents: number) =>
     db.rewardPayout.create({ data: { campaignId: c.id, workspaceId: wsId, shareLinkId: linkId, claimEventKey: `claim${next()}`, amountLocal: 50, amountCents: cents, status } })
-  await payout(live, sent[0].id, 'sent', 30)
-  await payout(live, sent[1].id, 'queued', 30)
-  await payout(ended, sentE.id, 'sent', 40)
+  await payout(live, sent[0].id, 'paid', 30)
+  await payout(live, sent[1].id, 'pending', 30)
+  await payout(ended, sentE.id, 'paid', 40)
   for (const [c, cents] of [[live, -6000], [ended, -4000]] as const)
     await db.ledgerEntry.create({ data: { workspaceId: wsId, campaignId: c.id, kind: 'reward', amountCents: cents, at: at('2026-11-10T10:00:00Z'), description: 'x' } })
   await db.pointsLedger.createMany({ data: [{ campaignId: live.id, points: 20 }, { campaignId: ended.id, points: 10 }] })
@@ -163,7 +163,7 @@ describe('Sharers (Prompt 8)', () => {
       data: { code: `L${next()}`, campaignId: c.id, channelId: phoenix.id, parentId: mine.id, depth: 2, sharerType: 'Consumer', consumerId: bayo.id, sharerSessionId: 'bayo-phone', via: 'sms' },
     })
     const payout = await db.rewardPayout.create({
-      data: { campaignId: c.id, workspaceId: wsId, shareLinkId: mine.id, sharerConsumerId: ada.id, sharerSessionId: 'anon-ada1', claimEventKey: claim.id, amountLocal: 50, amountCents: 3, status: 'queued', createdAt: at('2026-11-13T09:12:00Z') },
+      data: { campaignId: c.id, workspaceId: wsId, shareLinkId: mine.id, sharerConsumerId: ada.id, sharerSessionId: 'anon-ada1', claimEventKey: claim.id, amountLocal: 50, amountCents: 3, status: 'pending', createdAt: at('2026-11-13T09:12:00Z') },
     })
     return { claim, payout }
   }
@@ -175,9 +175,9 @@ describe('Sharers (Prompt 8)', () => {
     const { markup, text: t } = await page()
     expect(t).toContain("Sharers Each sharer, newest first. Open one to follow the chain")
     expect(markup).toContain(
-      '<summary><span class="ph">+234 80• ••• 4567</span><span class="of">Buy 2 get 1 · shared via WhatsApp</span><span class="v">1 friend opened · 1 claimed · ₦50 queued</span></summary>',
+      '<summary><span class="ph">+234 80• ••• 4567</span><span class="of">Buy 2 get 1 · shared via WhatsApp</span><span class="v">1 friend opened · 1 claimed · ₦50 Pending</span></summary>',
     )
-    expect(markup).toContain(`<li title="${claim.id} · ${payout.id}">A friend took claim code PHX-••••, ₦50 airtime queued · 13 Nov, 10:12</li>`)
+    expect(markup).toContain(`<li title="${claim.id} · ${payout.id}">A friend took claim code PHX-••••, ₦50 airtime Pending · 13 Nov, 10:12</li>`)
     expect(t).toContain('+234 80• ••• 2222, a friend, got a link of their own and shared it via SMS · 13 Nov, 10:13')
     expect(t).toContain('A friend opened the offer · 13 Nov, 10:10')
     expect(markup).toContain(

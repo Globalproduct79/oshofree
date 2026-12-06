@@ -3,8 +3,6 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useSyncExternalStore } from 'react'
-import { DemoPill } from '@/components/og/DemoPill'
-import { DEMO } from '@/lib/copy-demo'
 import { isCurrent, type NavGroup } from '@/lib/nav'
 import { NavIcon } from './Icons'
 
@@ -26,9 +24,8 @@ export const useDrawer = () => useSyncExternalStore(subscribe, () => drawerOpen,
 
 export const SIDEBAR_ID = 'side'
 
-// `demo`: a workspace the seed made (Prompt 9) — the Demo pill beside its name and the demo line in the footer.
 // `tile`: the tile's colour (a workspace's own, from tileColor); unset, the console's orange (Platform).
-export type SidebarBrand = { initials: string; name: string; sub: string; tile?: string; demo?: boolean }
+export type SidebarBrand = { initials: string; name: string; sub: string; tile?: string }
 
 export function Sidebar({
   brand,
@@ -65,7 +62,6 @@ export function Sidebar({
           <div>
             <b>
               {brand.name}
-              {brand.demo && <> <DemoPill /></>}
             </b>
             <small>{brand.sub}</small>
           </div>
@@ -92,8 +88,7 @@ export function Sidebar({
         <div className="mt-auto">
           {children && <div className="px-[10px] pt-[14px]">{children}</div>}
           <div className="foot">
-            {brand.demo && <span className="dmf">{DEMO.footer}</span>}
-            {footer}
+{footer}
           </div>
         </div>
       </aside>

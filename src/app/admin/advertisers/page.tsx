@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { switchWorkspaceToAction } from '@/app/app/(console)/switch/actions'
-import { Box, DataTable, DemoPill, StatusBadge } from '@/components/og'
+import { Box, DataTable, StatusBadge } from '@/components/og'
 import { ActionButton, CommitInput } from '@/components/platform/InlineControls'
 import { PageHead } from '@/components/shell/PageHead'
 import { advertiserRows } from '@/lib/advertisers'
@@ -27,7 +27,7 @@ export default async function AdvertisersPage() {
         <b>{r.name}</b>
       </Link>
       {/* Beside the link, not in it: the link is named by the workspace alone. */}
-      {r.demo && <> <DemoPill /></>}
+
       {r.owner && (
         <>
           <br />

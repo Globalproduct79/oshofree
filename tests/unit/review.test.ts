@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { previewOffersAction } from '@/app/admin/review/actions'
 import ReviewPage from '@/app/admin/review/page'
-import { runAndSay } from '@/components/demo/RunDailyJobButton'
 import { say } from '@/components/platform/say'
 import { takeToast } from '@/components/shell/toast-store'
 import { auth } from '@/lib/auth'
@@ -466,7 +465,7 @@ describe('reviewQueue — New advertisers and Live now', () => {
     await db.workspaceMember.create({ data: { userId: kofi.id, workspaceId: ws.id, role: 'Owner' } })
     const { pendingWorkspaces } = await reviewQueue(NOW, okLinks)
     expect(pendingWorkspaces).toEqual([
-      { id: ws.id, name: 'SunFresh Juices', type: 'Brand', country: 'Ghana', owner: 'Kofi Mensah', creditCents: 50_000, demo: false },
+      { id: ws.id, name: 'SunFresh Juices', type: 'Brand', country: 'Ghana', owner: 'Kofi Mensah', creditCents: 50_000 },
     ])
   })
 
@@ -572,30 +571,4 @@ describe('Review page', () => {
     expect(takeToast()?.message).toBe('Approve the workspace first.')
   })
 
-  it('toasts what Run daily job did', async () => {
-    const summary = {
-      skipped: false as const, charged: 2, ended: 0, started: 1, paused: 0, payouts: 0, monthClose: 'skipped' as const, invoices: 0, pace: 0, weekly: 0,
-      errors: [],
-    }
-    await runAndSay(async () => ({ ok: true, summary }))
-    expect(takeToast()?.message).toBe('Daily job ran — delivery, statuses and invoices updated')
-    await runAndSay(async () => ({ ok: true, summary: { ...summary, errors: [{ duty: 'charge' as const, message: 'x' }] } }))
-    expect(takeToast()?.message).toBe('Daily job ran with 1 error')
-    await runAndSay(async () => ({ ok: true, summary: { skipped: true } }))
-    expect(takeToast()?.message).toBe('The daily job already ran today.')
-    await runAndSay(async () => ({ error: 'FORBIDDEN' }))
-    expect(takeToast()?.message).toBe('Only Global can run the daily job.')
-  })
-
-  it('puts Simulate a day and Run daily job in the head only with DEMO_CONTROLS=1', async () => {
-    await signInAdmin()
-    vi.stubEnv('DEMO_CONTROLS', '')
-    let out = text(await render())
-    expect(out).not.toContain('Simulate a day')
-    expect(out).not.toContain('Run daily job')
-    vi.stubEnv('DEMO_CONTROLS', '1')
-    out = text(await render())
-    expect(out).toContain('Simulate a day')
-    expect(out).toContain('Run daily job')
-  })
 })

@@ -10,27 +10,27 @@ import { AGGREGATOR_ID } from '@/lib/rewards'
 export const LOW_BALANCE_CENTS = 50_000
 export const FULL_BALANCE_CENTS = 200_000
 
-// This month's earned rewards (queued, sent and held), what was sent, and what is still queued for the next run. A held
-// reward is earned but waits for Global, so it is not "still queued".
-export async function monthTotals(now: Date): Promise<{ earnedCents: number; sentCents: number; queuedCents: number }> {
+// This month's earned rewards (pending, paid and held), what was paid, and what is still pending for the next run. A held
+// reward is earned but waits for Global, so it is not "still pending".
+export async function monthTotals(now: Date): Promise<{ earnedCents: number; paidCents: number; pendingCents: number }> {
   const workspaces = await db.workspace.findMany({ select: { id: true, country: true } })
   let earnedCents = 0
-  let sentCents = 0
-  let queuedCents = 0
+  let paidCents = 0
+  let pendingCents = 0
   for (const ws of workspaces) {
     const { start, end } = monthBounds(ws.country, now)
     const rows = await db.rewardPayout.groupBy({
       by: ['status'],
-      where: { workspaceId: ws.id, status: { in: ['queued', 'sent', 'held'] }, createdAt: { gte: start, lt: end } },
+      where: { workspaceId: ws.id, status: { in: ['pending', 'paid', 'held'] }, createdAt: { gte: start, lt: end } },
       _sum: { amountCents: true },
     })
     for (const r of rows) {
       earnedCents += r._sum.amountCents ?? 0
-      if (r.status === 'sent') sentCents += r._sum.amountCents ?? 0
-      if (r.status === 'queued') queuedCents += r._sum.amountCents ?? 0
+      if (r.status === 'paid') paidCents += r._sum.amountCents ?? 0
+      if (r.status === 'pending') pendingCents += r._sum.amountCents ?? 0
     }
   }
-  return { earnedCents, sentCents, queuedCents }
+  return { earnedCents, paidCents, pendingCents }
 }
 
 export async function aggregatorBalance(): Promise<number> {

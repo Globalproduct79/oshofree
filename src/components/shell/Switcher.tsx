@@ -4,7 +4,6 @@ import { Check, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { SwitcherItem } from '@/lib/active-workspace'
 import { switchToPlatformAction, switchWorkspaceAction } from '@/app/app/(console)/switch/actions'
-import { DemoPill } from '@/components/og/DemoPill'
 import { SubmitButton } from '@/components/og/SubmitButton'
 import { SHELL } from '@/lib/copy-shell'
 import { initials, tileColorAt } from '@/lib/format'
@@ -98,7 +97,6 @@ export function Switcher({
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <b className="truncate">{w.name}</b>
-                    {w.demo && <> <DemoPill /></>}
                   </span>
                   <small>{s.sub(w.type, countryName(w.country), state)}</small>
                 </span>

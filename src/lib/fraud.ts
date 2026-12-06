@@ -18,14 +18,14 @@ export const PLATFORM_DAILY_LIMIT = 5
 export const PHONE_REUSE_SHARERS = 3
 
 // A payout that is neither blocked nor rejected is a successful share: it counts toward the daily caps.
-export const COUNTED: PayoutStatus[] = ['queued', 'sent', 'held']
-// Only queued and sent payouts are charged, so only they take up the campaign's reward cap; a held one
+export const COUNTED: PayoutStatus[] = ['pending', 'paid', 'held']
+// Only pending and paid payouts are charged, so only they take up the campaign's reward cap; a held one
 // is checked against the cap when Global releases it.
-export const CHARGED: PayoutStatus[] = ['queued', 'sent']
+export const CHARGED: PayoutStatus[] = ['pending', 'paid']
 
 export type PayoutReason = 'no_phone' | 'same_device' | 'cap_per_sharer' | 'platform_cap' | 'phone_reuse' | 'cap' | 'manual'
 export type Verdict =
-  | { status: 'queued'; reason: null }
+  | { status: 'pending'; reason: null }
   | { status: 'held' | 'blocked' | 'rejected'; reason: Exclude<PayoutReason, 'manual'> }
 
 // Creates the three rows, enabled; re-running refreshes the words and keeps Global's toggles.
@@ -121,7 +121,7 @@ export async function evaluate(input: FraudInput, client: Tx = db): Promise<Verd
   })
   if ((_sum.amountCents ?? 0) + amountCents > rewardCapCents(campaign, workspace)) return { status: 'rejected', reason: 'cap' }
 
-  return { status: 'queued', reason: null }
+  return { status: 'pending', reason: null }
 }
 
 // Global switches one of the three checks on or off; audited with the before and after.

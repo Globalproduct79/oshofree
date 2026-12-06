@@ -294,7 +294,7 @@ describe('Campaigns home', () => {
     await link({ via: 'x', sharerSessionId: 'c' })
     await link({ sharerSessionId: 'd' }) // minted, never sent: not a share
     await db.rewardPayout.createMany({
-      data: (['sent', 'queued', 'blocked'] as const).map((status) => ({
+      data: (['paid', 'pending', 'blocked'] as const).map((status) => ({
         campaignId: c.id, workspaceId: ws.id, shareLinkId: shared.id, claimEventKey: `claim${next()}`, amountLocal: 50, amountCents: 350, status,
       })),
     })
