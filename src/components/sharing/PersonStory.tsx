@@ -1,7 +1,8 @@
+import { User } from 'lucide-react'
 import { Box, EmptyState } from '@/components/og'
 import { SHARING } from '@/lib/copy-sharing'
 import type { SharerRow } from '@/lib/activity'
-import { fmt, longDate } from '@/lib/format'
+import { fmt, initials, longDate } from '@/lib/format'
 import { MARKETS } from '@/lib/markets'
 import type { Consumer } from '@prisma/client'
 
@@ -21,9 +22,16 @@ export function PersonStory({ consumer, rows, reveal }: { consumer: Consumer; ro
   return (
     <>
       <div className="pshead">
-        {/* The name is identity too: it masks with the number (the pages also strip it server-side). */}
-        <b className="psnum">{reveal && consumer.name ? `${consumer.name} · ${shown}` : shown}</b>
-        <small>{P.joined(longDate(consumer.createdAt, MARKETS[consumer.country].timezone))}</small>
+        {/* The name rides as an initials badge (full name on hover) so the head stays compact in the drawer;
+            it is identity, so it masks with the number (the pages also strip it server-side). Unnamed people
+            get a neutral person glyph — the head keeps its shape either way. */}
+        <span className="av" title={reveal && consumer.name ? consumer.name : undefined}>
+          {reveal && consumer.name ? initials(consumer.name) : <User size={18} aria-hidden="true" />}
+        </span>
+        <div>
+          <b className="psnum">{shown}</b>
+          <small>{P.joined(longDate(consumer.createdAt, MARKETS[consumer.country].timezone))}</small>
+        </div>
       </div>
       <div className="psgrid">
         {(

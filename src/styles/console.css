@@ -384,7 +384,8 @@ select.sel{height:34px;padding:0 32px 0 10px;border:1px solid var(--line);border
 .dclose:hover{background:var(--bg)}
 .dbody{padding:18px 22px 40px;overflow-y:auto}
 /* The person story's head: who they are and four quick facts. */
-.pshead{margin:0 0 14px}
+.pshead{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.pshead .av{flex:none;width:40px;height:40px;border-radius:50%;background:var(--blu2);color:var(--blu);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
 .pshead .psnum{display:block;font-size:20px;letter-spacing:-.02em;line-height:1.2}
 .pshead small{color:var(--ink3)}
 .psgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}

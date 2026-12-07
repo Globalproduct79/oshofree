@@ -66,6 +66,16 @@ describe('Person page', () => {
     expect(t).toMatch(/50 airtime/)
   })
 
+  it('a named person heads with an initials badge, never the written-out name', async () => {
+    const ws = await setup('Owner')
+    const { sharer } = await seed(ws.id)
+    await db.consumer.update({ where: { id: sharer.id }, data: { name: 'Adaeze Obi' } })
+    const m = renderToStaticMarkup(await PersonPage({ params: Promise.resolve({ consumerId: sharer.id }) }))
+    expect(m).toContain('title="Adaeze Obi"') // the full name survives as the badge's hover
+    expect(m).toContain('>AO<')
+    expect(text(m)).not.toContain('Adaeze Obi')
+  })
+
   it('a Viewer sees the number masked', async () => {
     const ws = await setup('Viewer')
     const { sharer } = await seed(ws.id)
