@@ -46,6 +46,8 @@ and open **http://localhost:3100**.
 The database travels in the repo as **`db/snapshot.sql.gz`**. The flow is:
 
 - **Lead** (when the shared data should change): `npm run db:snapshot`, then commit `db/snapshot.sql.gz`.
+  The snapshot goes into the repository, so it must only ever be taken from a database holding
+  **demo data** — never real people's numbers, real API keys or real accounts.
 - **Everyone else**: `git pull`, then `npm run db:restore`.
 
 `db:restore` **drops and rebuilds your local `oshofree` database** as an exact copy of the snapshot —
