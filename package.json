@@ -14,12 +14,15 @@
     "db:migrate": "dotenv -- prisma migrate dev",
     "db:seed": "dotenv -- tsx prisma/seed.ts",
     "db:reset": "dotenv -- prisma migrate reset --force",
+    "db:snapshot": "bash scripts/db-snapshot.sh",
+    "db:restore": "bash scripts/db-restore.sh",
     "demo:remove": "dotenv -- tsx scripts/demo-remove.ts",
     "job:daily": "dotenv -- tsx scripts/daily.ts",
     "bootstrap": "dotenv -- tsx scripts/bootstrap.ts",
     "docker:up": "docker compose up -d",
     "pretest": "dotenv -o -e .env.test -- prisma migrate deploy",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "setup": "bash scripts/team-setup.sh"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

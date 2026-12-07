@@ -11,6 +11,12 @@ their own, and each open, claim and onward share of that link is counted in the 
 
 ## Setup
 
+**Joining the team?** One command gives you the lead's exact database and a running app:
+`npm run setup` — the whole flow, including how the shared snapshot stays in sync, is in
+[docs/team-setup.md](docs/team-setup.md).
+
+To instead build a fresh database from the seed (generated history, not the shared data):
+
 ```sh
 cp .env.example .env
 npm install
